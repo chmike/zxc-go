@@ -129,23 +129,17 @@ func (b *hufBuilder) buildCodeLengths(freq *[hufNumSymbols]uint32, codeLen *[huf
 }
 
 // estimateLitBits is zxc_opt_estimate_lit_bits: the cost in bits of a
-// literal for the optimal parser, the average code length of a sample of
-// the block under an 8-bit length-limited code, rounded up, 8 at most.
+// literal for the optimal parser, the average code length of the block's
+// bytes under an 8-bit length-limited code, rounded up, 8 at most. Every
+// byte counts (reference PR #685, v1.1.0): a sample taken at a constant
+// stride aliases with record-structured data.
 func (b *hufBuilder) estimateLitBits(blk []byte) uint32 {
-	const sampleMin = 1024
-	if len(blk) < sampleMin {
+	const estMin = 1024
+	if len(blk) < estMin {
 		return 8
 	}
 	var hist [hufNumSymbols]uint32
-	step := 1
-	if len(blk) > 4096 {
-		step = len(blk) >> 12
-	}
-	sampled := uint32(0)
-	for i := 0; i < len(blk); i += step {
-		hist[blk[i]]++
-		sampled++
-	}
+	byteHistogram(blk, &hist)
 	var codeLen [hufNumSymbols]uint8
 	if !b.buildCodeLengths(&hist, &codeLen, hufMaxCodeLenDensity) {
 		return 8
@@ -154,7 +148,27 @@ func (b *hufBuilder) estimateLitBits(blk []byte) uint32 {
 	for k := range hufNumSymbols {
 		total += hist[k] * uint32(codeLen[k])
 	}
-	return min((total+sampled-1)/sampled, 8)
+	n := uint32(len(blk))
+	return min((total+n-1)/n, 8)
+}
+
+// byteHistogram counts the bytes of src into freq: zxc_byte_histogram. Four
+// tables, so that a repeated byte does not stall on its own counter.
+func byteHistogram(src []byte, freq *[hufNumSymbols]uint32) {
+	var h [4][hufNumSymbols]uint32
+	i := 0
+	for ; i+4 <= len(src); i += 4 {
+		h[0][src[i]]++
+		h[1][src[i+1]]++
+		h[2][src[i+2]]++
+		h[3][src[i+3]]++
+	}
+	for ; i < len(src); i++ {
+		h[0][src[i]]++
+	}
+	for k := range freq {
+		freq[k] = h[0][k] + h[1][k] + h[2][k] + h[3][k]
+	}
 }
 
 // Code-length nudge: zxc_huf_nudge_code_lengths. Package-merge minimizes

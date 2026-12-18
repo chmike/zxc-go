@@ -83,6 +83,8 @@ func testInputs() map[string][]byte {
 		few = append(few, blk[:4096]...)
 	}
 	in["fewlits"] = few
+	// Records of noise led by a low-entropy byte (reference issue #680).
+	in["ledrecords"] = ledRecords(512<<10, 128, 0x5A58432D50494E32)
 	return in
 }
 

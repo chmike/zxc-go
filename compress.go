@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// The encoder follows the reference library v0.15.0 (zxc_compress.c,
+// The encoder follows the reference library v1.1.0 (zxc_compress.c,
 // zxc_dispatch.c) decision for decision, so that both write the same
 // archive byte for byte from the same input and options: the tests compare
 // them (compress_test.go).

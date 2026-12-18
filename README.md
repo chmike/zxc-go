@@ -4,7 +4,7 @@ A native Go encoder and decoder for the [ZXC](https://libzxc.org/)
 compressed format, version 9. No cgo. The reference implementation, in C,
 is [hellobertrand/zxc](https://github.com/hellobertrand/zxc).
 
-The encoder writes the very same bytes as the reference library v0.15.0,
+The encoder writes the very same bytes as the reference library v1.1.0,
 at every level and with every option. On amd64 and arm64 the hot loops
 are in assembly; single-threaded, compression runs as fast as the C
 library or faster at every level, and decompression within about 1 % of
@@ -13,15 +13,15 @@ plain, bounds-checked Go.
 
 ## Status
 
-The decoder reads every archive the reference `zxc` 0.15 writes: all
+The decoder reads every archive the reference `zxc` 1.1 writes: all
 levels (1 to 7), with or without checksums, dictionaries, seek tables and
-concatenated frames. It passes the 17 valid and 34 invalid vectors of the
+concatenated frames. It passes the 18 valid and 35 invalid vectors of the
 reference conformance suite.
 
 The encoder covers the same features: levels 1 to 7, block sizes from
 4 KiB to 2 MiB, checksums, dictionaries and seek tables, with the blocks
 of a frame compressed in parallel. Its output is byte for byte that of
-the reference library v0.15.0, which the tests check against the `zxc`
+the reference library v1.1.0, which the tests check against the `zxc`
 CLI of that version.
 
 Checksums are written and verified by default (the `zxc` CLI writes them
@@ -237,8 +237,8 @@ so that several versions can be measured on the same input.
 
 Copy `tests/conformance/v9` of the reference repository to `testdata/v9`,
 or set `ZXC_CONFORMANCE_DIR`. The tests that compare the encoder's output
-with the reference library need the `zxc` CLI of v0.15.0: put it at
-`zxcbench/bin/zxc-v0.15.0-$GOARCH` (`$GOARCH` being `amd64` or `arm64`),
+with the reference library need the `zxc` CLI of v1.1.0: put it at
+`zxcbench/bin/zxc-v1.1.0-$GOARCH` (`$GOARCH` being `amd64` or `arm64`),
 or set `ZXC_CLI` to it; without it they are skipped. Then:
 
 ```sh

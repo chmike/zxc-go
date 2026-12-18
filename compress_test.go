@@ -158,10 +158,10 @@ func TestCompressOptionErrors(t *testing.T) {
 
 // refCLI is the zxc CLI of the reference version the encoder follows,
 // looked for in zxcbench/bin when ZXC_CLI does not name one.
-var refCLI = filepath.Join("zxcbench", "bin", "zxc-v0.15.0-"+runtime.GOARCH)
+var refCLI = filepath.Join("zxcbench", "bin", "zxc-v1.1.0-"+runtime.GOARCH)
 
 // TestCompressMatchesC compresses the test inputs with the zxc CLI of
-// v0.15.0 of the reference library, and requires the very same bytes from
+// v1.1.0 of the reference library, and requires the very same bytes from
 // Compress, at every level and with every option set. The CLI is the one
 // ZXC_CLI names, else refCLI. The file named by ZXC_BENCH_FILE, if set, is
 // added to the inputs.
@@ -170,7 +170,7 @@ func TestCompressMatchesC(t *testing.T) {
 	if cli == "" {
 		cli = refCLI
 		if _, err := os.Stat(cli); err != nil {
-			t.Skipf("no %s: set ZXC_CLI to a zxc v0.15.0 binary", cli)
+			t.Skipf("no %s: set ZXC_CLI to a zxc v1.1.0 binary", cli)
 		}
 	}
 	inputs := testInputs()
@@ -356,7 +356,7 @@ func TestOptimalParseMatchesC(t *testing.T) {
 	if cli == "" {
 		cli = refCLI
 		if _, err := os.Stat(cli); err != nil {
-			t.Skipf("no %s: set ZXC_CLI to a zxc v0.15.0 binary", cli)
+			t.Skipf("no %s: set ZXC_CLI to a zxc v1.1.0 binary", cli)
 		}
 	}
 	inputs := testInputs()
@@ -482,7 +482,7 @@ func TestCompressDictMatchesC(t *testing.T) {
 	if cli == "" {
 		cli = refCLI
 		if _, err := os.Stat(cli); err != nil {
-			t.Skipf("no %s: set ZXC_CLI to a zxc v0.15.0 binary", cli)
+			t.Skipf("no %s: set ZXC_CLI to a zxc v1.1.0 binary", cli)
 		}
 	}
 	in := testInputs()

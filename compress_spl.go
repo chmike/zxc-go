@@ -16,7 +16,7 @@ const (
 	splMaxInlineML      = splInlineMLCode + lzMinMatch // its match length, 19
 	splSplitCtxBits     = 8                            // escape history bits of a context
 	splSplitMispredict  = 80                           // % of escapes a predictor must miss
-	rleMarginPremium    = 256 >> 5                     // RLE decode tax, Q8, below level 6
+	rleMarginPremium    = 256 >> 4                     // RLE decode tax, Q8, below level 6 (PR #698)
 	rleFlag             = 0x80                         // RLE literal section: a run
 	rleMaxRun           = 131                          // longest run of one RLE pair
 	rleMaxCopy          = 128                          // longest copy of one header

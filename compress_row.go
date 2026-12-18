@@ -14,7 +14,8 @@ const (
 	dualLazyLen      = 16 // a shorter match is challenged at ip + 1
 	dualEndProbeLen  = 64 // a shorter match is challenged from its end
 	dualStepShift    = 4
-	dualSplitMax     = 40 // splitMax of the dual-hash parse
+	dualSplitMax     = 40       // splitMax of the dual-hash parse
+	rowMinBlock      = 16 << 10 // a shorter block keeps the chain
 )
 
 // rowParams is the shape of the row parse at one level (zxc_row_params_t).
@@ -26,13 +27,12 @@ type rowParams struct {
 	lazyNextLen int // a shorter match is challenged at ip + 1; 0: none
 	lazyEndLen  int // a shorter match is challenged from its end; 0: none
 	sufficient  int
-	minBlock    int // a shorter block keeps the chain
 }
 
 // rowParamTable gives the row parse of levels 4 and 5, indexed by level.
 var rowParamTable = [6]rowParams{
-	4: {rowLog: 3, rowBits: 13, stepShift: 6, splitMax: 28, lazyNextLen: 7, sufficient: 32, minBlock: 16 << 10},
-	5: {rowLog: 5, rowBits: 11, stepShift: 8, splitMax: 23, lazyEndLen: 128, sufficient: 256, minBlock: lzWindowSize},
+	4: {rowLog: 3, rowBits: 13, stepShift: 6, splitMax: 28, lazyNextLen: 7, sufficient: 32},
+	5: {rowLog: 5, rowBits: 11, stepShift: 8, splitMax: 23, lazyEndLen: 128, sufficient: 256},
 }
 
 // hashLong hashes the 8 bytes v for the long table of the dual-hash parse.

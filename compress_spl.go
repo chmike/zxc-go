@@ -36,12 +36,13 @@ func (e *encoder) appendSPL(dst, src []byte, start int) ([]byte, bool) {
 		p.minOffset = 1
 	}
 	// A block under the distance floor leaves the chain (reference PR
-	// #688): two hash tables at level 3, rows at levels 4 and 5. A
-	// short-distance block needs its depth, and a dictionary seeds it.
+	// #688): two hash tables at level 3, rows at levels 4 and 5. Level 5
+	// takes the rows on a short-distance block too (PR #696), which levels
+	// 3 and 4 leave to the chain. A dictionary seeds the chain.
 	nochain := p.minOffset > 1 && start == 0
 	dual := nochain && level <= 3
 	rp := rowParamTable[min(level, 5)]
-	row := nochain && !dual && level <= 5 && len(src) >= rp.minBlock
+	row := !dual && (nochain || level == 5 && start == 0) && level <= 5 && len(src) >= rowMinBlock
 	if !row { // the row parse clears its tags: no epoch
 		e.m.newBlock()
 		e.m.seedDict(src, start, true)

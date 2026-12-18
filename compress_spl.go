@@ -35,14 +35,39 @@ func (e *encoder) appendSPL(dst, src []byte, start int) ([]byte, bool) {
 	if p.minOffset > 1 && shortDistBound(src[start:]) {
 		p.minOffset = 1
 	}
-	e.m.newBlock()
-	e.m.seedDict(src, start, true)
+	// A block under the distance floor leaves the chain (reference PR
+	// #688): two hash tables at level 3, rows at levels 4 and 5. A
+	// short-distance block needs its depth, and a dictionary seeds it.
+	nochain := p.minOffset > 1 && start == 0
+	dual := nochain && level <= 3
+	rp := rowParamTable[min(level, 5)]
+	row := nochain && !dual && level <= 5 && len(src) >= rp.minBlock
+	if !row { // the row parse clears its tags: no epoch
+		e.m.newBlock()
+		e.m.seedDict(src, start, true)
+	}
+	// Any other parse writes over the long table of the dual-hash parse.
+	if dual && !e.m.longValid {
+		clear(e.m.long[:])
+	}
+	e.m.longValid = dual
+	if dual {
+		p.splitMax = dualSplitMax
+	}
+	if row {
+		p.splitMax = rp.splitMax
+	}
 
 	var maxOff uint16
 	var ok bool
-	if level >= 6 {
+	switch {
+	case dual:
+		maxOff, ok = e.dualParse(src, p.minOffset)
+	case row:
+		maxOff, ok = e.rowParse(src, p.minOffset, &rp)
+	case level >= 6:
 		maxOff, ok = e.optimalParse(src, start, &p)
-	} else {
+	default:
 		maxOff, ok = e.lazyParse(src, start, &p)
 	}
 	if !ok {

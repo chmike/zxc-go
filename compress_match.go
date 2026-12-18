@@ -61,6 +61,15 @@ type matcher struct {
 	epoch      uint32
 	maxEpoch   uint32
 	epochMark  uint32
+
+	// Tables of the parses of the blocks under the distance floor (levels
+	// 3 to 5, reference PR #688). The reference library carves them from
+	// the memory of head and chain, so that every other parse spoils them:
+	// longValid tells when long still holds the dual-hash parse's entries.
+	long      [1 << dualLongHashBits]uint32
+	longValid bool
+	rowTags   [lzWindowSize]uint8
+	rows      [lzWindowSize]uint16
 }
 
 // init sizes the epoch tagging for blocks of up to chunk bytes.
@@ -77,6 +86,7 @@ func (m *matcher) newBlock() {
 	if m.epoch >= m.maxEpoch {
 		clear(m.head[:])
 		clear(m.tags[:])
+		m.longValid = false
 		m.epoch = 1
 	}
 	m.epochMark = m.epoch << m.offsetBits

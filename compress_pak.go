@@ -25,6 +25,7 @@ func (e *encoder) appendPAK(dst, src []byte, start int) ([]byte, bool) {
 	m := &e.m
 	m.newBlock()
 	m.seedDict(src, start, e.level >= 3)
+	m.longValid = false // the chain links go over the long table
 
 	if !e.noAsm && e.pakParseFast(src, start, &p) {
 		return e.appendPAKBlock(dst), true

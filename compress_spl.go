@@ -192,7 +192,7 @@ func (e *encoder) lazyParse(src []byte, start int, p *lzParams) (uint16, bool) {
 		if ip+step >= searchLimit {
 			step = 1
 		}
-		mt := m.findBestMatch(src, ip, iend, searchLimit, anchor, e.level, p, 0)
+		mt := m.findBestMatch(src, ip, iend, searchLimit, anchor, e.level, p)
 		if mt.ref < 0 {
 			ip += step
 			continue

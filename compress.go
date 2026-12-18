@@ -172,6 +172,7 @@ type encoder struct {
 	parentLen []uint16
 	parentOff []uint16
 	ends      []int
+	lg        optLong
 	huf       hufBuilder
 	litTree   encTree
 	tokTree   encTree
@@ -197,6 +198,9 @@ func newEncoder(cfg config) *encoder {
 		}
 	}
 	e.m.init(chunk)
+	if cfg.level >= 6 {
+		e.lg.init(e.m.offsetBits)
+	}
 	return e
 }
 

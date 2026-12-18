@@ -41,7 +41,7 @@ func (e *encoder) appendPAK(dst, src []byte, start int) ([]byte, bool) {
 		if ip+step >= searchLimit {
 			step = 1
 		}
-		mt := m.findBestMatch(src, ip, iend, searchLimit, anchor, e.level, &p, 0)
+		mt := m.findBestMatch(src, ip, iend, searchLimit, anchor, e.level, &p)
 		if mt.ref < 0 {
 			ip += step
 			continue

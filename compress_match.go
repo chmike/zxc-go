@@ -144,9 +144,8 @@ type match struct {
 // findBestMatch is zxc_lz77_find_best_match: it inserts position ip of src
 // in the tables and returns the longest match there, extended back to
 // anchor at most, or no match when a lazy probe finds a longer one at the
-// next positions. Matches end at iend; lastOff, 0 for none, is the offset
-// tried first.
-func (m *matcher) findBestMatch(src []byte, ip, iend, searchLimit, anchor, level int, p *lzParams, lastOff int) match {
+// next positions. Matches end at iend.
+func (m *matcher) findBestMatch(src []byte, ip, iend, searchLimit, anchor, level int, p *lzParams) match {
 	hash5 := level >= 3
 	best := match{ref: -1, len: lzMinMatch - 1}
 
@@ -169,19 +168,6 @@ func (m *matcher) findBestMatch(src []byte, ip, iend, searchLimit, anchor, level
 	m.chain[curPos&lzWindowMask] = chainDelta(curPos, idx)
 
 	attempts := p.searchDepth
-
-	// The previous offset first (level 6 only): it raises best.len and can
-	// end the search early; the result is the same.
-	if lastOff != 0 && lastOff >= p.minOffset && lastOff <= lzMaxDist && lastOff <= ip {
-		ref := ip - lastOff
-		if load32(src, ref) == curVal {
-			best.len = matchLen(src, ip, ref, 4, iend)
-			best.ref = ref
-			if best.len >= p.sufficientLen || ip+best.len >= iend {
-				goto finalize
-			}
-		}
-	}
 
 	if idx == 0 {
 		goto finalize

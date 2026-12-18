@@ -407,17 +407,20 @@ func prepareSPL(out []byte, base int, p []byte, sc *scratch, dict *Dictionary) (
 		lits = sc.lits[:nLit+wildPad]
 	case encHuffman, encHuffmanDict:
 		sc.lits = grow(sc.lits, nLit+wildPad)
-		if nLit > 0 { // an empty section is not decoded
-			var tree *hufTree
-			sec := litSec
-			if h.encLit == encHuffmanDict {
-				if dict == nil || dict.tree == nil {
-					return splBlock{}, fmt.Errorf("%w: literal encoding 3 needs a dictionary with a shared Huffman table", ErrDictRequired)
-				}
-				tree = dict.tree
-			} else if tree, sec, err = sc.litTree.get(litSec); err != nil {
-				return splBlock{}, err
+		// The table is checked even for no literal, as the reference
+		// library does from v1.1.0: an invalid inline table, or encoding 3
+		// without a shared table, is an error. Only the decoding is skipped.
+		var tree *hufTree
+		sec := litSec
+		if h.encLit == encHuffmanDict {
+			if dict == nil || dict.tree == nil {
+				return splBlock{}, fmt.Errorf("%w: literal encoding 3 needs a dictionary with a shared Huffman table", ErrDictRequired)
 			}
+			tree = dict.tree
+		} else if tree, sec, err = sc.litTree.get(litSec); err != nil {
+			return splBlock{}, err
+		}
+		if nLit > 0 {
 			if err := sc.huf.decode(tree, sec, nLit, sc.lits); err != nil {
 				return splBlock{}, err
 			}

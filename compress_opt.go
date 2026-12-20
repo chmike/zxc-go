@@ -303,6 +303,10 @@ func (e *encoder) optimalDP(src []byte, start int, pp *lzParams, litCost uint32)
 		}
 	}
 
+	var fs *optFindState // the assembly search, when there is one
+	if !e.noAsm {
+		fs = e.newOptFind(src, pp)
+	}
 	skipUntil := 0
 	lastOff := 0
 	prevP, prevLen := 0, 0
@@ -318,7 +322,14 @@ func (e *encoder) optimalDP(src []byte, start int, pp *lzParams, litCost uint32)
 			continue
 		}
 		ip := start + q
-		mt := e.optFindMatch(src, ip, len(src), pp.searchDepth, pp.sufficientLen, lastOff)
+		var mt match
+		if fs != nil {
+			fs.ip, fs.lastOff = ip, lastOff
+			optFindAsm(fs)
+			mt = match{ref: fs.ref, len: fs.len}
+		} else {
+			mt = e.optFindMatch(src, ip, len(src), pp.searchDepth, pp.sufficientLen, lastOff)
+		}
 		if mt.ref < 0 {
 			continue
 		}

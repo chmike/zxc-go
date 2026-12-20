@@ -19,3 +19,8 @@ func (e *encoder) dualParseFast(src []byte, minOffset int) (uint16, bool) {
 func (e *encoder) splParseFast(src []byte, start int, p *lzParams) (uint16, bool) {
 	return e.splParseHand(src, start, p)
 }
+
+// splitFast runs the match splitting in the hand-written assembly.
+func (e *encoder) splitFast(toks []byte, offs []uint16, extras []byte, limit int) ([]byte, []uint16, []byte, bool) {
+	return e.splitHand(toks, offs, extras, limit)
+}

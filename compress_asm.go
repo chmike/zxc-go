@@ -211,7 +211,7 @@ type splitState struct {
 //go:noescape
 func splitAsm(st *splitState)
 
-// splitFast runs splitMatches with splitAsm, for limits up to 33, where a
+// splitHand runs splitMatches with splitAsm, for limits up to 33, where a
 // split match has 2 pieces at most, and reports whether it did.
 //
 // Proof of the accesses of splitAsm: it reads the n tokens and writes the
@@ -221,7 +221,7 @@ func splitAsm(st *splitState)
 // written back at or below where they were read; the expansion writes
 // toks[k] and offs[k] for k < n + extra, extra being at most the number of
 // split sequences, so at most n: below the 2n of room made here.
-func (e *encoder) splitFast(toks []byte, offs []uint16, extras []byte, limit int) ([]byte, []uint16, []byte, bool) {
+func (e *encoder) splitHand(toks []byte, offs []uint16, extras []byte, limit int) ([]byte, []uint16, []byte, bool) {
 	n := len(toks)
 	if limit > 33 || n == 0 || len(offs) != n {
 		return toks, offs, extras, false

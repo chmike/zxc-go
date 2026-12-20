@@ -70,3 +70,26 @@ func TestLazyCLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestSplitCLayout checks splitC against struct zxcgo_split of the C shim.
+func TestSplitCLayout(t *testing.T) {
+	var a splitC
+	for _, f := range []struct {
+		name     string
+		got, off uintptr
+	}{
+		{"toks", unsafe.Offsetof(a.toks), 0},
+		{"offs", unsafe.Offsetof(a.offs), 8},
+		{"extras", unsafe.Offsetof(a.extras), 16},
+		{"side", unsafe.Offsetof(a.side), 24},
+		{"hist", unsafe.Offsetof(a.hist), 32},
+		{"extrasSz", unsafe.Offsetof(a.extrasSz), 40},
+		{"n", unsafe.Offsetof(a.n), 48},
+		{"limit", unsafe.Offsetof(a.limit), 52},
+		{"size", unsafe.Sizeof(a), 56},
+	} {
+		if f.got != f.off {
+			t.Errorf("splitC.%s at %d, want %d", f.name, f.got, f.off)
+		}
+	}
+}

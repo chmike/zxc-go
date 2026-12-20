@@ -7,23 +7,13 @@ import (
 	"unsafe"
 )
 
-// TestRowStateLayout checks the field offsets rowEncAsm and dualEncAsm use.
-func TestRowStateLayout(t *testing.T) {
-	var st rowState
+// TestDualStateLayout checks the field offsets dualEncAsm and optFindAsm
+// use.
+func TestDualStateLayout(t *testing.T) {
 	for _, f := range []struct {
 		name      string
 		got, want uintptr
 	}{
-		{"iend", unsafe.Offsetof(st.iend), 8},
-		{"tags", unsafe.Offsetof(st.tags), 24},
-		{"rowLog", unsafe.Offsetof(st.rowLog), 40},
-		{"shift", unsafe.Offsetof(st.shift), 56},
-		{"minOffset", unsafe.Offsetof(st.minOffset), 72},
-		{"lazyEnd", unsafe.Offsetof(st.lazyEnd), 96},
-		{"lits", unsafe.Offsetof(st.lits), 104},
-		{"extras", unsafe.Offsetof(st.extras), 128},
-		{"maxOff", unsafe.Offsetof(st.maxOff), 136},
-		{"anchor", unsafe.Offsetof(st.anchor), 144},
 		{"dualState.iend", unsafe.Offsetof(dualState{}.iend), 8},
 		{"dualState.long", unsafe.Offsetof(dualState{}.long), 24},
 		{"dualState.epochMark", unsafe.Offsetof(dualState{}.epochMark), 40},

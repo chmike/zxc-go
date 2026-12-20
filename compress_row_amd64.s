@@ -173,17 +173,17 @@ sloop:
 	SUBL	CX, DX
 	MOVWLZX	DX, DX // the distance
 	CMPQ	DX, 72(R14)
-	JB	snext
+	JB	sloop
 	MOVQ	BX, R13
 	SUBQ	DX, R13 // the candidate
 	LEAQ	-3(R13)(R11*1), CX
 	MOVL	(SI)(CX*1), CX
 	LEAQ	-3(BX)(R11*1), DX
 	CMPL	CX, (SI)(DX*1)
-	JNE	snext
+	JNE	sloop
 	MOVL	(SI)(R13*1), CX
 	CMPL	CX, (SI)(BX*1)
-	JNE	snext
+	JNE	sloop
 	MOVL	$4, CX
 sml8:
 	LEAQ	8(BX)(CX*1), DX
@@ -213,16 +213,14 @@ sml1:
 	JMP	sml1
 smld:
 	CMPQ	CX, R11
-	JLE	snext
+	JLE	sloop
 	MOVQ	CX, R11
 	MOVQ	R13, R10
 	CMPQ	CX, 48(SP)
 	JGE	sdone
 	ADDQ	BX, CX
 	CMPQ	CX, 8(R14)
-	JGE	sdone
-snext:
-	JMP	sloop
+	JLT	sloop
 sdone:
 	MOVQ	144(SP), R15
 	MOVQ	24(R14), R8
@@ -330,17 +328,17 @@ nloop:
 	SUBL	CX, DX
 	MOVWLZX	DX, DX // the distance
 	CMPQ	DX, 72(R14)
-	JB	nnext
+	JB	nloop
 	MOVQ	BX, R13
 	SUBQ	DX, R13 // the candidate
 	LEAQ	-3(R13)(R11*1), CX
 	MOVL	(SI)(CX*1), CX
 	LEAQ	-3(BX)(R11*1), DX
 	CMPL	CX, (SI)(DX*1)
-	JNE	nnext
+	JNE	nloop
 	MOVL	(SI)(R13*1), CX
 	CMPL	CX, (SI)(BX*1)
-	JNE	nnext
+	JNE	nloop
 	MOVL	$4, CX
 nml8:
 	LEAQ	8(BX)(CX*1), DX
@@ -370,16 +368,14 @@ nml1:
 	JMP	nml1
 nmld:
 	CMPQ	CX, R11
-	JLE	nnext
+	JLE	nloop
 	MOVQ	CX, R11
 	MOVQ	R13, R10
 	CMPQ	CX, 48(SP)
 	JGE	ndone
 	ADDQ	BX, CX
 	CMPQ	CX, 8(R14)
-	JGE	ndone
-nnext:
-	JMP	nloop
+	JLT	nloop
 ndone:
 	MOVQ	144(SP), R15
 	MOVQ	24(R14), R8
@@ -489,7 +485,6 @@ eloop:
 	BSFL	AX, CX
 	LEAL	-1(AX), DX
 	ANDL	DX, AX
-	MOVL	AX, 56(SP)
 	ADDQ	R8, CX
 	ANDQ	48(R14), CX
 	ADDQ	R15, CX
@@ -498,18 +493,18 @@ eloop:
 	SUBL	CX, DX
 	MOVWLZX	DX, DX // the distance
 	CMPQ	DX, 72(R14)
-	JB	enext
+	JB	eloop
 	// One byte must exist before the aligned candidate.
 	MOVL	DX, CX
 	ADDL	120(SP), CX
 	CMPL	CX, 112(SP)
-	JAE	enext
+	JAE	eloop
 	MOVQ	112(SP), R13
 	SUBQ	DX, R13 // c
 	MOVL	(SI)(R13*1), CX
 	MOVQ	112(SP), BX
 	CMPL	CX, (SI)(BX*1)
-	JNE	enext
+	JNE	eloop
 	MOVQ	R13, BX
 	SUBQ	120(SP), BX // s2, aligned with ip + 2
 	// matchReaches(ip + 2, s2, 0, span)
@@ -536,7 +531,7 @@ ereachx:
 	ADDQ	DX, CX
 	CMPQ	CX, 120(SP)
 	JAE	ereached
-	JMP	enext
+	JMP	eloop
 ereach1:
 	CMPQ	CX, 120(SP)
 	JAE	ereached
@@ -544,7 +539,7 @@ ereach1:
 	MOVBLZX	(SI)(DX*1), DX
 	LEAQ	(BX)(CX*1), R12
 	CMPB	DX, (SI)(R12*1)
-	JNE	enext
+	JNE	eloop
 	INCQ	CX
 	JMP	ereach1
 ereached:
@@ -587,14 +582,12 @@ eqdone:
 	MOVQ	128(SP), DX
 	LEAQ	(CX)(DX*2), CX // score
 	CMPQ	CX, 88(SP)
-	JLE	enext
+	JLE	eloop
 	MOVQ	CX, 88(SP)
 	MOVQ	DX, 96(SP)
 	MOVQ	136(SP), CX
 	SUBQ	DX, CX
 	MOVQ	CX, 104(SP)
-enext:
-	MOVL	56(SP), AX
 	JMP	eloop
 edone:
 	MOVQ	144(SP), R15

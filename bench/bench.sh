@@ -113,10 +113,17 @@ cbench=$bin/cbench-$("$GO" env GOARCH)
 echo "building $(basename "$cbench"), unzxc and zxcgo ..."
 # shellcheck disable=SC2086 # CFLAGS holds several flags
 "$CC" $CFLAGS $api -I"$zxc_dir/include" "$repo/bench/cbench.c" "$lib" -lpthread -lm -o "$cbench"
-(cd "$repo" && "$GO" build -o "$bin/unzxc" ./cmd/unzxc)
-(cd "$repo" && "$GO" build -tags purego -o "$bin/unzxc-purego" ./cmd/unzxc)
-(cd "$repo" && "$GO" build -o "$bin/zxcgo" ./cmd/zxcgo)
-(cd "$repo" && "$GO" build -tags purego -o "$bin/zxcgo-purego" ./cmd/zxcgo)
+# The Go binaries are named for their platform, as cbench: the directory
+# may be shared by several machines (a synchronized folder).
+plat=$("$GO" env GOOS)-$("$GO" env GOARCH)
+unzxc_bin=$bin/unzxc-$plat
+unzxc_purego_bin=$bin/unzxc-purego-$plat
+zxcgo_bin=$bin/zxcgo-$plat
+zxcgo_purego_bin=$bin/zxcgo-purego-$plat
+(cd "$repo" && "$GO" build -o "$unzxc_bin" ./cmd/unzxc)
+(cd "$repo" && "$GO" build -tags purego -o "$unzxc_purego_bin" ./cmd/unzxc)
+(cd "$repo" && "$GO" build -o "$zxcgo_bin" ./cmd/zxcgo)
+(cd "$repo" && "$GO" build -tags purego -o "$zxcgo_purego_bin" ./cmd/zxcgo)
 
 # The corpus, or the file -i names.
 corpus=$work/corpus.bin
@@ -214,8 +221,8 @@ for l in $levels; do
 	case $mode in *c*)
 		echo "measuring compression at level $l ..."
 		cc=$(cmbs "$zxc" -b"$csec" -"$l" -T1 "$corpus")
-		gc=$(cmbs "$bin/zxcgo" -b "$csec" -"$l" -T 1 "$corpus")
-		pc=$(cmbs "$bin/zxcgo-purego" -b "$csec" -"$l" -T 1 "$corpus")
+		gc=$(cmbs "$zxcgo_bin" -b "$csec" -"$l" -T 1 "$corpus")
+		pc=$(cmbs "$zxcgo_purego_bin" -b "$csec" -"$l" -T 1 "$corpus")
 		rows_comp="$rows_comp| $l | $cc | $gc | $(pct "$gc" "$cc") | $pc | $(pct "$pc" "$cc") |
 "
 		;;
@@ -225,11 +232,11 @@ for l in $levels; do
 	echo "measuring level $l ..."
 	ratio=$(awk -v a="$n" -v b="$(wc -c <"$a" | tr -d ' ')" 'BEGIN { printf "%.3f", a / b }')
 	c0=$(mbs "$cbench" "$a" 0 "$seconds")
-	g0=$(mbs "$bin/unzxc" -bench "${seconds}s" -T 1 -skip-checksums "$a")
-	p0=$(mbs "$bin/unzxc-purego" -bench "${seconds}s" -T 1 -skip-checksums "$a")
+	g0=$(mbs "$unzxc_bin" -bench "${seconds}s" -T 1 -skip-checksums "$a")
+	p0=$(mbs "$unzxc_purego_bin" -bench "${seconds}s" -T 1 -skip-checksums "$a")
 	c1=$(mbs "$cbench" "$a" 1 "$seconds")
-	g1=$(mbs "$bin/unzxc" -bench "${seconds}s" -T 1 "$a")
-	p1=$(mbs "$bin/unzxc-purego" -bench "${seconds}s" -T 1 "$a")
+	g1=$(mbs "$unzxc_bin" -bench "${seconds}s" -T 1 "$a")
+	p1=$(mbs "$unzxc_purego_bin" -bench "${seconds}s" -T 1 "$a")
 	rows_off="$rows_off| $l | $ratio | $c0 | $g0 | $(pct "$g0" "$c0") | $p0 | $(pct "$p0" "$c0") |
 "
 	rows_on="$rows_on| $l | $ratio | $c1 | $g1 | $(pct "$g1" "$c1") | $p1 | $(pct "$p1" "$c1") |

@@ -303,6 +303,7 @@ func (e *encoder) rowParse(src []byte, minOffset int, rp *rowParams) (uint16, bo
 	iend := len(src)
 	searchLimit := iend - lzSearchMargin
 	ip, anchor := 0, 0
+	m.rowTables()
 	clear(m.rowTags[:1<<(rowLog+rowBits)])
 	// The tags and rows stand for head and chain in the reference library:
 	// the next block of another parse clears them, as on an epoch overflow.

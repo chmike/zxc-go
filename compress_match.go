@@ -68,8 +68,16 @@ type matcher struct {
 	// longValid tells when long still holds the dual-hash parse's entries.
 	long      [1 << dualLongHashBits]uint32
 	longValid bool
-	rowTags   [lzWindowSize]uint8
-	rows      [lzWindowSize]uint16
+	rowTags   []uint8  // lzWindowSize, from the first row parse
+	rows      []uint16 // lzWindowSize, likewise
+}
+
+// rowTables makes the tables of the row parse on first use.
+func (m *matcher) rowTables() {
+	if m.rowTags == nil {
+		m.rowTags = make([]uint8, lzWindowSize)
+		m.rows = make([]uint16, lzWindowSize)
+	}
 }
 
 // init sizes the epoch tagging for blocks of up to chunk bytes.

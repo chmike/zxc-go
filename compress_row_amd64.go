@@ -77,6 +77,7 @@ func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16
 	e.offs = e.offs[:n/lzMinMatch+1]
 	e.extras = grow(e.extras, 3*2*(n/splTokenMask+1))
 	m := &e.m
+	m.alignRowTables()
 	st := rowState{
 		src:        unsafe.Pointer(unsafe.SliceData(src)),
 		iend:       n,
@@ -105,4 +106,19 @@ func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16
 	e.offs = e.offs[:ns]
 	e.extras = e.extras[:nx]
 	return uint16(st.maxOff), true
+}
+
+// alignRowTables moves the tables of the row parse to 64-byte boundaries,
+// once, so that a row's 32 tags and 32 positions take one cache line each.
+func (m *matcher) alignRowTables() {
+	if uintptr(unsafe.Pointer(&m.rowTags[0]))&63 != 0 {
+		t := make([]uint8, lzWindowSize+64)
+		a := int(-uintptr(unsafe.Pointer(&t[0])) & 63)
+		m.rowTags = t[a : a+lzWindowSize : a+lzWindowSize]
+	}
+	if uintptr(unsafe.Pointer(&m.rows[0]))&63 != 0 {
+		r := make([]uint16, lzWindowSize+32)
+		a := int(-uintptr(unsafe.Pointer(&r[0])) & 63 / 2)
+		m.rows = r[a : a+lzWindowSize : a+lzWindowSize]
+	}
 }

@@ -14,7 +14,7 @@
 // state of the lazy step from the match end.
 
 // func rowEncAsm(st *rowState)
-TEXT ·rowEncAsm(SB), NOSPLIT, $144-8
+TEXT ·rowEncAsm(SB), NOSPLIT, $160-8
 	MOVQ	st+0(FP), R14
 	MOVQ	0(R14), SI
 	MOVQ	24(R14), R8
@@ -27,6 +27,14 @@ TEXT ·rowEncAsm(SB), NOSPLIT, $144-8
 loop:
 	CMPQ	DI, 16(R14)
 	JGE	done
+	MOVQ	(SI)(DI*1), AX
+	SHLQ	$24, AX
+	MOVQ	$0x2545F4914F6CDD1D, DX
+	IMULQ	DX, AX
+	MOVQ	56(R14), CX
+	SHRQ	CX, AX
+	MOVQ	AX, 80(SP)
+hashed:
 	// The step after a miss, 1 when it reaches the limit, and the prefetch
 	// of the next position's row (ip + step < limit: its load stays in src).
 	MOVQ	DI, AX
@@ -49,6 +57,7 @@ stepped:
 	IMULQ	DX, AX
 	MOVQ	56(R14), CX
 	SHRQ	CX, AX
+	MOVQ	AX, 152(SP) // a miss reuses it
 	MOVL	AX, R12
 	SHRL	$8, R12
 	MOVQ	40(R14), CX
@@ -57,13 +66,6 @@ stepped:
 	PREFETCHT0	(R9)(R12*2)
 
 	MOVQ	DI, 8(SP)
-	MOVQ	(SI)(DI*1), AX
-	SHLQ	$24, AX
-	MOVQ	$0x2545F4914F6CDD1D, DX
-	IMULQ	DX, AX
-	MOVQ	56(R14), CX
-	SHRQ	CX, AX
-	MOVQ	AX, 80(SP)
 	MOVQ	$-1, R10
 	MOVL	$4, R11 // any match beats it
 	// The last offset first: no row can lose it.
@@ -114,8 +116,8 @@ nolast:
 	LEAQ	(DI)(R11*1), CX
 	CMPQ	CX, 8(R14)
 	JGE	searched
-	MOVQ	DI, 40(SP)
-	MOVQ	DI, 32(SP)
+	MOVQ	DI, BX
+	MOVQ	R15, 144(SP)
 	MOVQ	80(R14), CX
 	MOVQ	CX, 48(SP)
 	MOVQ	80(SP), AX
@@ -123,18 +125,17 @@ nolast:
 	SHRL	$8, R12
 	MOVQ	40(R14), CX
 	SHLL	CX, R12
-	MOVQ	R12, 72(SP)
-	MOVBLZX	AL, BX
+	MOVQ	R12, R15
+	MOVBLZX	AL, R13
 	MOVL	$1, CX
-	TESTL	BX, BX
-	CMOVLEQ	CX, BX // the tag, never 0
+	TESTL	R13, R13
+	CMOVLEQ	CX, R13 // the tag, never 0
 	MOVQ	$0x0101010101010101, DX
-	IMULQ	BX, DX
+	IMULQ	R13, DX
 	MOVQ	DX, X2
 	PUNPCKLQDQ	X2, X2
 	MOVBLZX	(R8)(R12*1), CX
 	ANDL	48(R14), CX
-	MOVQ	CX, 64(SP)
 	CMPQ	40(R14), $3
 	JNE	sm32
 	MOVQ	(R8)(R12*1), X0
@@ -143,6 +144,7 @@ nolast:
 	ANDL	$0xFE, AX
 	RORB	CX, AX
 	MOVBLZX	AX, AX
+	MOVQ	CX, R8
 	JMP	smdone
 sm32:
 	MOVOU	(R8)(R12*1), X0
@@ -155,6 +157,7 @@ sm32:
 	ORL	DX, AX
 	ANDL	$-2, AX
 	RORL	CX, AX
+	MOVQ	CX, R8
 smdone:
 sloop:
 	TESTL	AX, AX
@@ -162,17 +165,15 @@ sloop:
 	BSFL	AX, CX
 	LEAL	-1(AX), DX
 	ANDL	DX, AX
-	MOVL	AX, 56(SP)
-	ADDQ	64(SP), CX
+	ADDQ	R8, CX
 	ANDQ	48(R14), CX
-	ADDQ	72(SP), CX
+	ADDQ	R15, CX
 	MOVWLZX	(R9)(CX*2), CX
-	MOVL	32(SP), DX
+	MOVL	BX, DX
 	SUBL	CX, DX
 	MOVWLZX	DX, DX // the distance
 	CMPQ	DX, 72(R14)
 	JB	snext
-	MOVQ	40(SP), BX
 	MOVQ	BX, R13
 	SUBQ	DX, R13 // the candidate
 	LEAQ	-3(R13)(R11*1), CX
@@ -221,9 +222,10 @@ smld:
 	CMPQ	CX, 8(R14)
 	JGE	sdone
 snext:
-	MOVL	56(SP), AX
 	JMP	sloop
 sdone:
+	MOVQ	144(SP), R15
+	MOVQ	24(R14), R8
 searched:
 	MOVQ	80(SP), AX
 	MOVL	AX, R12
@@ -247,7 +249,11 @@ p0slot:
 	TESTQ	R10, R10
 	JNS	match
 	MOVQ	24(SP), DI
-	JMP	loop
+	CMPQ	DI, 16(R14)
+	JGE	done
+	MOVQ	152(SP), AX
+	MOVQ	AX, 80(SP)
+	JMP	hashed
 
 match:
 	// Lazy at ip + 1, shortest matches only: a longer match there takes over.
@@ -269,26 +275,24 @@ match:
 	MOVQ	R11, 136(SP)
 	MOVQ	$-1, R10
 	LEAQ	1(DI), BX
-	MOVQ	BX, 40(SP)
-	MOVQ	BX, 32(SP)
+	MOVQ	R15, 144(SP)
 	MOVQ	$0x7FFFFFFFFFFFFFFF, CX
 	MOVQ	CX, 48(SP)
 	MOVL	AX, R12
 	SHRL	$8, R12
 	MOVQ	40(R14), CX
 	SHLL	CX, R12
-	MOVQ	R12, 72(SP)
-	MOVBLZX	AL, BX
+	MOVQ	R12, R15
+	MOVBLZX	AL, R13
 	MOVL	$1, CX
-	TESTL	BX, BX
-	CMOVLEQ	CX, BX // the tag, never 0
+	TESTL	R13, R13
+	CMOVLEQ	CX, R13 // the tag, never 0
 	MOVQ	$0x0101010101010101, DX
-	IMULQ	BX, DX
+	IMULQ	R13, DX
 	MOVQ	DX, X2
 	PUNPCKLQDQ	X2, X2
 	MOVBLZX	(R8)(R12*1), CX
 	ANDL	48(R14), CX
-	MOVQ	CX, 64(SP)
 	CMPQ	40(R14), $3
 	JNE	nm32
 	MOVQ	(R8)(R12*1), X0
@@ -297,6 +301,7 @@ match:
 	ANDL	$0xFE, AX
 	RORB	CX, AX
 	MOVBLZX	AX, AX
+	MOVQ	CX, R8
 	JMP	nmdone
 nm32:
 	MOVOU	(R8)(R12*1), X0
@@ -309,6 +314,7 @@ nm32:
 	ORL	DX, AX
 	ANDL	$-2, AX
 	RORL	CX, AX
+	MOVQ	CX, R8
 nmdone:
 nloop:
 	TESTL	AX, AX
@@ -316,17 +322,15 @@ nloop:
 	BSFL	AX, CX
 	LEAL	-1(AX), DX
 	ANDL	DX, AX
-	MOVL	AX, 56(SP)
-	ADDQ	64(SP), CX
+	ADDQ	R8, CX
 	ANDQ	48(R14), CX
-	ADDQ	72(SP), CX
+	ADDQ	R15, CX
 	MOVWLZX	(R9)(CX*2), CX
-	MOVL	32(SP), DX
+	MOVL	BX, DX
 	SUBL	CX, DX
 	MOVWLZX	DX, DX // the distance
 	CMPQ	DX, 72(R14)
 	JB	nnext
-	MOVQ	40(SP), BX
 	MOVQ	BX, R13
 	SUBQ	DX, R13 // the candidate
 	LEAQ	-3(R13)(R11*1), CX
@@ -375,9 +379,10 @@ nmld:
 	CMPQ	CX, 8(R14)
 	JGE	ndone
 nnext:
-	MOVL	56(SP), AX
 	JMP	nloop
 ndone:
+	MOVQ	144(SP), R15
+	MOVQ	24(R14), R8
 	MOVQ	80(SP), AX
 	MOVQ	16(SP), BX
 	MOVL	AX, R12
@@ -433,6 +438,7 @@ back1done:
 	MOVQ	$6, 88(SP)
 	MOVQ	$0, 96(SP)
 	MOVQ	$-1, 104(SP)
+	MOVQ	R15, 144(SP)
 	MOVQ	(SI)(BX*1), AX
 	SHLQ	$24, AX
 	MOVQ	$0x2545F4914F6CDD1D, DX
@@ -443,18 +449,17 @@ back1done:
 	SHRL	$8, R12
 	MOVQ	40(R14), CX
 	SHLL	CX, R12
-	MOVQ	R12, 72(SP)
-	MOVBLZX	AL, BX
+	MOVQ	R12, R15
+	MOVBLZX	AL, R13
 	MOVL	$1, CX
-	TESTL	BX, BX
-	CMOVLEQ	CX, BX // the tag, never 0
+	TESTL	R13, R13
+	CMOVLEQ	CX, R13 // the tag, never 0
 	MOVQ	$0x0101010101010101, DX
-	IMULQ	BX, DX
+	IMULQ	R13, DX
 	MOVQ	DX, X2
 	PUNPCKLQDQ	X2, X2
 	MOVBLZX	(R8)(R12*1), CX
 	ANDL	48(R14), CX
-	MOVQ	CX, 64(SP)
 	CMPQ	40(R14), $3
 	JNE	em32
 	MOVQ	(R8)(R12*1), X0
@@ -463,6 +468,7 @@ back1done:
 	ANDL	$0xFE, AX
 	RORB	CX, AX
 	MOVBLZX	AX, AX
+	MOVQ	CX, R8
 	JMP	emdone
 em32:
 	MOVOU	(R8)(R12*1), X0
@@ -475,6 +481,7 @@ em32:
 	ORL	DX, AX
 	ANDL	$-2, AX
 	RORL	CX, AX
+	MOVQ	CX, R8
 emdone:
 eloop:
 	TESTL	AX, AX
@@ -483,9 +490,9 @@ eloop:
 	LEAL	-1(AX), DX
 	ANDL	DX, AX
 	MOVL	AX, 56(SP)
-	ADDQ	64(SP), CX
+	ADDQ	R8, CX
 	ANDQ	48(R14), CX
-	ADDQ	72(SP), CX
+	ADDQ	R15, CX
 	MOVWLZX	(R9)(CX*2), CX
 	MOVL	112(SP), DX
 	SUBL	CX, DX
@@ -590,6 +597,8 @@ enext:
 	MOVL	56(SP), AX
 	JMP	eloop
 edone:
+	MOVQ	144(SP), R15
+	MOVQ	24(R14), R8
 	MOVQ	104(SP), CX
 	TESTQ	CX, CX
 	JS	ended

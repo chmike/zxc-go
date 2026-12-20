@@ -124,7 +124,7 @@ func growU32(s []uint32, n int) []uint32 {
 	return s[:n]
 }
 
-// splParseFast parses the block src[start:] for lazyParse with splEncAsm,
+// splParseHand parses the block src[start:] for lazyParse with splEncAsm,
 // into e.lits, e.toks, e.offs and e.extras, the trailing literals included,
 // and returns the largest offset minus 1 and true; false when it did not
 // run, the Go loop then running.
@@ -142,7 +142,7 @@ func growU32(s []uint32, n int) []uint32 {
 // Outputs: a token and an offset per sequence, at most n / 5 + 1 of each;
 // an extras varint, 3 bytes at most, follows 15 literals or 20 match bytes
 // at least.
-func (e *encoder) splParseFast(src []byte, start int, p *lzParams) (uint16, bool) {
+func (e *encoder) splParseHand(src []byte, start int, p *lzParams) (uint16, bool) {
 	n := len(src) - start
 	limit := len(src) - lzSearchMargin
 	if limit <= start {

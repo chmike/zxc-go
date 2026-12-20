@@ -143,7 +143,7 @@ type dualState struct {
 //go:noescape
 func dualEncAsm(st *dualState)
 
-// dualParseFast parses the block src for dualParse with dualEncAsm, into
+// dualParseHand parses the block src for dualParse with dualEncAsm, into
 // e.lits, e.toks, e.offs and e.extras, the trailing literals included, and
 // returns the largest offset minus 1 and true; false when it did not run,
 // the Go loop then running.
@@ -165,7 +165,7 @@ func dualEncAsm(st *dualState)
 //   - the backtrack reads ip - 1 > anchor and ref - 1 >= 0.
 //
 // Outputs: those of rowParseFast.
-func (e *encoder) dualParseFast(src []byte, minOffset int) (uint16, bool) {
+func (e *encoder) dualParseHand(src []byte, minOffset int) (uint16, bool) {
 	n := len(src)
 	limit := n - lzSearchMargin
 	if limit <= 0 || n > 1<<21 {

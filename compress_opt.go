@@ -244,9 +244,7 @@ func (e *encoder) optimalParse(src []byte, start int, p *lzParams) (uint16, bool
 	e.dp, e.parentLen, e.parentOff = e.dp[:n+1], e.parentLen[:n+1], e.parentOff[:n+1]
 	dp, parentLen, parentOff := e.dp, e.parentLen, e.parentOff
 	dp[0] = 0
-	for i := 1; i <= n; i++ {
-		dp[i] = optInf
-	}
+	fillU32(dp[1:], optInf)
 	e.optimalDP(src, start, &pp, litCost)
 
 	// Walk back from the end, recording the match ends, then emit forward.
@@ -396,4 +394,15 @@ func (e *encoder) optimalDP(src []byte, start int, pp *lzParams, litCost uint32)
 		}
 	}
 
+}
+
+// fillU32 sets every element of d to v, by doubling copies (memmove).
+func fillU32(d []uint32, v uint32) {
+	if len(d) == 0 {
+		return
+	}
+	d[0] = v
+	for j := 1; j < len(d); j *= 2 {
+		copy(d[j:], d[:j])
+	}
 }

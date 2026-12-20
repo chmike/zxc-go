@@ -16,6 +16,7 @@
 //   R12 idx5   R13 idx8   R19 R20 the attempts of the 5-byte and 8-byte
 //   walks   R21 another tag   R22 the budget of the short walk
 //   R23 a stop length   R9 a chain base   R14-R17 R26 scratch
+// F0 F1: the hash multipliers 0x2545F4914F6CDD1D and 0x9E3779B97F4A7C15
 // relaxation: R15 dp   R12 parentLen   R13 parentOff   R19 offset - 1
 //   R20 dp[ip]   R23 lMax   R16 L   R17 lMax + 1   R21 range end
 //   R14 range bound   R26 cost   R9 R22 scratch
@@ -33,6 +34,11 @@ TEXT ·optDPAsm(SB), NOSPLIT, $0-8
 	MOVD	48(R0), R25
 	MOVD	120(R0), R24
 	MOVD	128(R0), R2
+	// The hash multipliers, at hand in F0 and F1.
+	MOVD	$0x2545F4914F6CDD1D, R16
+	FMOVD	R16, F0
+	MOVD	$0x9E3779B97F4A7C15, R16
+	FMOVD	R16, F1
 
 oloop:
 	MOVD	192(R0), R14
@@ -62,7 +68,7 @@ olit:
 
 	// The 5-byte chain: hash, tag, head and link.
 	AND	$0xFFFFFFFFFF, R14, R15
-	MOVD	$0x2545F4914F6CDD1D, R16
+	FMOVD	F0, R16
 	MUL	R16, R15, R15
 	LSR	$49, R15, R15
 	MOVBU	(R5)(R15), R21
@@ -78,16 +84,14 @@ olit:
 	CMPW	R25, R12
 	CSELW	HI, ZR, R12, R12 // idx5
 	SUBW	R12, R2, R16
-	LSRW	$16, R16, R17
-	CMPW	$0, R17
-	CSELW	NE, ZR, R16, R16
-	CMPW	$0, R12
+	TSTW	$0xFFFF0000, R16
+	CCMPW	EQ, R12, $0, $4
 	CSELW	EQ, ZR, R16, R16
 	ANDW	$0xFFFF, R2, R17
 	MOVH	R16, (R6)(R17<<1)
 
 	// The 8-byte chain, fed here: nearly every search needs its head.
-	MOVD	$0x9E3779B97F4A7C15, R15
+	FMOVD	F1, R15
 	MUL	R14, R15, R15
 	MOVD	96(R0), R16
 	LSR	R16, R15, R15
@@ -101,10 +105,8 @@ olit:
 	CSELW	HI, ZR, R13, R13 // idx8
 	MOVD	72(R0), R9
 	SUBW	R13, R2, R16
-	LSRW	$16, R16, R17
-	CMPW	$0, R17
-	CSELW	NE, ZR, R16, R16
-	CMPW	$0, R13
+	TSTW	$0xFFFF0000, R16
+	CCMPW	EQ, R13, $0, $4
 	CSELW	EQ, ZR, R16, R16
 	ANDW	$0xFFFF, R2, R17
 	MOVH	R16, (R9)(R17<<1)
@@ -121,35 +123,40 @@ olit:
 	MOVWU	(R1)(R15), R16
 	CMPW	R3, R16
 	BNE	norep
-	MOVD	$4, R16
-rpml8:
-	ADD	R2, R16, R17
-	ADD	$8, R17, R26
-	CMP	R7, R26
+	// Its length, with pointers: R19 into ip, R20 into the reference, R22
+	// the last start of an 8-byte compare, R23 the end.
+	ADD	R1, R2, R19
+	ADD	$4, R19
+	ADD	R1, R15, R20
+	ADD	$4, R20
+	ADD	R1, R7, R23
+	SUB	$8, R23, R22
+	CMP	R22, R19
 	BHI	rpml1
-	MOVD	(R1)(R17), R26
-	ADD	R15, R16, R17
-	MOVD	(R1)(R17), R17
-	EOR	R17, R26, R26
-	CBNZ	R26, rpmlx
-	ADD	$8, R16
-	B	rpml8
-rpmlx:
-	RBIT	R26, R26
-	CLZ	R26, R26
-	ADD	R26>>3, R16, R16
-	B	rpdone
+rpml8:
+	MOVD.P	8(R19), R16
+	MOVD.P	8(R20), R17
+	EOR	R17, R16, R16
+	CBNZ	R16, rpmlx
+	CMP	R22, R19
+	BLS	rpml8
 rpml1:
-	ADD	R2, R16, R17
-	CMP	R7, R17
-	BHS	rpdone
-	MOVBU	(R1)(R17), R26
-	ADD	R15, R16, R17
-	MOVBU	(R1)(R17), R17
-	CMPW	R17, R26
-	BNE	rpdone
-	ADD	$1, R16
-	B	rpml1
+	CMP	R23, R19
+	BHS	rpend
+	MOVBU.P	1(R19), R16
+	MOVBU.P	1(R20), R17
+	CMPW	R17, R16
+	BEQ	rpml1
+	SUB	$1, R19
+	B	rpend
+rpmlx:
+	RBIT	R16, R16
+	CLZ	R16, R16
+	SUB	$8, R19
+	ADD	R16>>3, R19, R19
+rpend:
+	SUB	R1, R19, R16
+	SUB	R2, R16, R16
 rpdone:
 	MOVD	R15, R10
 	MOVD	R16, R11
@@ -186,13 +193,13 @@ l2loop:
 	ROR	$41, R16, R16
 	MOVD	(R15), R17
 	EOR	R17, R16, R16
-	MOVD	$0x2545F4914F6CDD1D, R17
+	FMOVD	F0, R17
 	MUL	R17, R16, R16
 	MOVD	24(R15), R26
 	ROR	$41, R26, R26
 	MOVD	16(R15), R17
 	EOR	R17, R26, R26
-	MOVD	$0x9E3779B97F4A7C15, R17
+	FMOVD	F1, R17
 	MUL	R17, R26, R26
 	EOR	R26>>32, R16, R16
 	EOR	R26<<7, R16, R16
@@ -208,10 +215,8 @@ l2loop:
 	CSELW	HI, ZR, R12, R12 // prev
 	MOVD	80(R0), R9
 	SUBW	R12, R13, R15
-	LSRW	$16, R15, R16
-	CMPW	$0, R16
-	CSELW	NE, ZR, R15, R15
-	CMPW	$0, R12
+	TSTW	$0xFFFF0000, R15
+	CCMPW	EQ, R12, $0, $4
 	CSELW	EQ, ZR, R15, R15
 	ANDW	$0xFFFF, R13, R16
 	MOVH	R15, (R9)(R16<<1)
@@ -692,13 +697,13 @@ k1loop:
 	ROR	$41, R16, R16
 	MOVD	(R15), R17
 	EOR	R17, R16, R16
-	MOVD	$0x2545F4914F6CDD1D, R17
+	FMOVD	F0, R17
 	MUL	R17, R16, R16
 	MOVD	24(R15), R26
 	ROR	$41, R26, R26
 	MOVD	16(R15), R17
 	EOR	R17, R26, R26
-	MOVD	$0x9E3779B97F4A7C15, R17
+	FMOVD	F1, R17
 	MUL	R17, R26, R26
 	EOR	R26>>32, R16, R16
 	EOR	R26<<7, R16, R16
@@ -714,10 +719,8 @@ k1loop:
 	CSELW	HI, ZR, R12, R12 // prev
 	MOVD	80(R0), R9
 	SUBW	R12, R13, R15
-	LSRW	$16, R15, R16
-	CMPW	$0, R16
-	CSELW	NE, ZR, R15, R15
-	CMPW	$0, R12
+	TSTW	$0xFFFF0000, R15
+	CCMPW	EQ, R12, $0, $4
 	CSELW	EQ, ZR, R15, R15
 	ANDW	$0xFFFF, R13, R16
 	MOVH	R15, (R9)(R16<<1)

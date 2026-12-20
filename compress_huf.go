@@ -1,6 +1,9 @@
 package zxc
 
-import "math/bits"
+import (
+	"encoding/binary"
+	"math/bits"
+)
 
 // Huffman code construction of the encoder: zxc_huf_build_code_lengths of
 // the reference library (zxc_huffman.c), boundary package-merge with the
@@ -155,19 +158,25 @@ func (b *hufBuilder) estimateLitBits(blk []byte) uint32 {
 // byteHistogram counts the bytes of src into freq: zxc_byte_histogram. Four
 // tables, so that a repeated byte does not stall on its own counter.
 func byteHistogram(src []byte, freq *[hufNumSymbols]uint32) {
-	var h [4][hufNumSymbols]uint32
-	i := 0
-	for ; i+4 <= len(src); i += 4 {
-		h[0][src[i]]++
-		h[1][src[i+1]]++
-		h[2][src[i+2]]++
-		h[3][src[i+3]]++
+	var h0, h1, h2, h3 [hufNumSymbols]uint32
+	s := src
+	for len(s) >= 8 {
+		v := binary.LittleEndian.Uint64(s)
+		h0[uint8(v)]++
+		h1[uint8(v>>8)]++
+		h2[uint8(v>>16)]++
+		h3[uint8(v>>24)]++
+		h0[uint8(v>>32)]++
+		h1[uint8(v>>40)]++
+		h2[uint8(v>>48)]++
+		h3[uint8(v>>56)]++
+		s = s[8:]
 	}
-	for ; i < len(src); i++ {
-		h[0][src[i]]++
+	for _, b := range s {
+		h0[b]++
 	}
 	for k := range freq {
-		freq[k] = h[0][k] + h[1][k] + h[2][k] + h[3][k]
+		freq[k] = h0[k] + h1[k] + h2[k] + h3[k]
 	}
 }
 
@@ -863,8 +872,12 @@ func appendPivCo(dst, syms []byte, freq *[hufNumSymbols]uint32, codeLen *[hufNum
 	}
 	var count [pivcoNodeSlots]uint32
 	t.counts(freq, &count)
-	var cur [pivcoMaxNodes]uint32
-	payload := t.layout(&count, &cur)
+	// cur has a slot per node index up to the mask below; the last one is
+	// never used. The masks on node indexes and shift counts change no
+	// value: g < pivcoNodeSlots, l <= hufMaxCodeLenUltra and fd <= 8. They
+	// only spare the bounds checks and the guards of large shifts.
+	var cur [pivcoNodeSlots]uint32
+	payload := t.layout(&count, (*[pivcoMaxNodes]uint32)(cur[:pivcoMaxNodes]))
 	for i := 0; header && i < hufNumSymbols; i += 2 {
 		dst = append(dst, codeLen[i]&0x0F|codeLen[i+1]<<4)
 	}
@@ -873,21 +886,22 @@ func appendPivCo(dst, syms []byte, freq *[hufNumSymbols]uint32, codeLen *[hufNum
 	out := dst[at:]
 	for _, s := range syms {
 		c := codes[s]
-		l := int(codeLen[s])
-		for d := range l {
-			g := t.base[d] + int(c>>(l-d))
-			if fd := t.flatD[g]; fd != 0 {
+		l := uint(codeLen[s])
+		for d := uint(0); d < l; d++ {
+			g := uint(t.base[d]+int(c>>((l-d)&31))) & (pivcoNodeSlots - 1)
+			if fd := uint(t.flatD[g]); fd != 0 {
 				p := cur[g]
 				cur[g] += uint32(fd)
-				q := out[p>>3:]
+				i := int(p >> 3)
+				q := out[i : i+3 : i+3]
 				w := uint32(q[0]) | uint32(q[1])<<8 | uint32(q[2])<<16
-				w |= (c & (1<<fd - 1)) << (p & 7)
+				w |= (c & (1<<(fd&31) - 1)) << (p & 7)
 				q[0], q[1], q[2] = byte(w), byte(w>>8), byte(w>>16)
 				break
 			}
 			p := cur[g]
 			cur[g]++
-			out[p>>3] |= byte((c >> (l - 1 - d)) & 1 << (p & 7))
+			out[p>>3] |= byte((c>>((l-1-d)&31))&1) << (p & 7)
 		}
 	}
 	return dst[:at+payload]

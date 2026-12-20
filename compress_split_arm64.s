@@ -9,16 +9,25 @@
 // is copied word for word, zxc_spl_match_split_analyze after it and the
 // constants they load at the end; the generator only points the call and
 // the constant addresses at these copies. It saves and restores the
-// registers it uses beyond those of its caller, R29 and R30 included, and
-// needs 432 bytes of stack.
+// registers it uses beyond those of its caller, R29 and R30 included. Its
+// stack is more than nosplit functions may take: it runs, called by BL, at
+// the top of a frame of that size, which the prologue makes room for.
 
 //go:build !purego
 
 #include "textflag.h"
 
 // func splitCode(a *splitC)
-TEXT ·splitCode(SB), NOSPLIT, $0-8
+// The C code needs 528 bytes of stack: it runs in the frame.
+TEXT ·splitCode(SB), $800-8
 	MOVD	a+0(FP), R0
+	MOVD	RSP, R19
+	ADD	$800, R19, R1
+	MOVD	R1, RSP
+	BL	ccode
+	MOVD	R19, RSP
+	RET
+ccode:
 	WORD	$0xd106c3ff // 0000: sub sp, sp, #0x1b0
 	WORD	$0xf900abfd // 0004: str x29, [sp, #0x150]
 	WORD	$0xa9166ffe // 0008: stp x30, x27, [sp, #0x160]

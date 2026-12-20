@@ -13,6 +13,7 @@
 // needs 432 bytes of stack.
 
 //go:build !purego
+
 #include "textflag.h"
 
 // func splitCode(a *splitC)

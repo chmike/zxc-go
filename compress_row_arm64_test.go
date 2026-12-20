@@ -93,3 +93,32 @@ func TestSplitCLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestRowCLayout checks rowC against struct zxcgo_row of the C shim.
+func TestRowCLayout(t *testing.T) {
+	var a rowC
+	for _, f := range []struct {
+		name     string
+		got, off uintptr
+	}{
+		{"src", unsafe.Offsetof(a.src), 0},
+		{"srcSz", unsafe.Offsetof(a.srcSz), 8},
+		{"tags", unsafe.Offsetof(a.tags), 16},
+		{"rows", unsafe.Offsetof(a.rows), 24},
+		{"lits", unsafe.Offsetof(a.lits), 32},
+		{"toks", unsafe.Offsetof(a.toks), 40},
+		{"offs", unsafe.Offsetof(a.offs), 48},
+		{"extras", unsafe.Offsetof(a.extras), 56},
+		{"minOffset", unsafe.Offsetof(a.minOffset), 64},
+		{"seqC", unsafe.Offsetof(a.seqC), 68},
+		{"litC", unsafe.Offsetof(a.litC), 72},
+		{"extrasSz", unsafe.Offsetof(a.extrasSz), 80},
+		{"maxOff", unsafe.Offsetof(a.maxOff), 88},
+		{"ret", unsafe.Offsetof(a.ret), 92},
+		{"size", unsafe.Sizeof(a), 96},
+	} {
+		if f.got != f.off {
+			t.Errorf("rowC.%s at %d, want %d", f.name, f.got, f.off)
+		}
+	}
+}

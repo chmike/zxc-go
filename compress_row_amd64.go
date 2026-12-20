@@ -24,3 +24,8 @@ func (e *encoder) splParseFast(src []byte, start int, p *lzParams) (uint16, bool
 func (e *encoder) splitFast(toks []byte, offs []uint16, extras []byte, limit int) ([]byte, []uint16, []byte, bool) {
 	return e.splitHand(toks, offs, extras, limit)
 }
+
+// rowParseFast runs the row parse in the hand-written assembly.
+func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16, bool) {
+	return e.rowParseHand(src, minOffset, rp)
+}

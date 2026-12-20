@@ -4,8 +4,9 @@ package zxc
 
 import "unsafe"
 
-// lazyC is struct zxcgo_lazy, the argument of lazyParse3C: the C shim that
-// runs zxc_lz77_lazy_parse_spl_impl of the C reference (zxc v1.1.0).
+// lazyC is struct zxcgo_lazy, the argument of lazyParse3C, lazyParse4C and
+// lazyParse5C: the C shims that run zxc_lz77_lazy_parse_spl_impl of the C
+// reference (zxc v1.1.0).
 // TestLazyCLayout checks its offsets against those of the shim.
 type lazyC struct {
 	src        unsafe.Pointer // 0: the dictionary content, then the block
@@ -29,19 +30,25 @@ type lazyC struct {
 	ret        int32 // 116: out, 0 or the C overflow error
 }
 
-// lazyParse3C is the machine code of zxcgo_lazy3, compiled by clang from
-// the C reference (compress_lazy_arm64.s): the lazy parse of level 3. It
-// uses 160 bytes of stack below its caller's, within the guard of nosplit
-// functions.
+// lazyParse3C, lazyParse4C and lazyParse5C are the machine code of
+// zxcgo_lazy3, zxcgo_lazy4 and zxcgo_lazy5, compiled by clang from the C
+// reference (compress_lazy_arm64.s): the lazy parses of levels 3, 4 and 5.
+// They use 176 bytes of stack at most below their caller's, within the
+// guard of nosplit functions.
 //
 //go:noescape
 func lazyParse3C(a *lazyC)
 
+//go:noescape
+func lazyParse4C(a *lazyC)
+
+//go:noescape
+func lazyParse5C(a *lazyC)
+
 // splParseFast parses the block src[start:] for lazyParse, into e.lits,
 // e.toks, e.offs and e.extras, the trailing literals included, and returns
 // the largest offset minus 1 and true; false when it did not run, the Go
-// loop then running. Level 3 runs the code of the C reference, levels 4
-// and 5 the hand-written assembly.
+// loop then running, with the code of the C reference of its level.
 //
 // The C code reads and writes what its own encoder gives it, and the
 // buffers here are as large: the tables of matcher are those of the C
@@ -50,7 +57,15 @@ func lazyParse3C(a *lazyC)
 // splParseHand. Its lengths stay below the varint limit, the block being at
 // most 2 MB, so it cannot fail.
 func (e *encoder) splParseFast(src []byte, start int, p *lzParams) (uint16, bool) {
-	if e.level != 3 {
+	var parse func(*lazyC)
+	switch e.level {
+	case 3:
+		parse = lazyParse3C
+	case 4:
+		parse = lazyParse4C
+	case 5:
+		parse = lazyParse5C
+	default:
 		return e.splParseHand(src, start, p)
 	}
 	n := len(src) - start
@@ -80,9 +95,9 @@ func (e *encoder) splParseFast(src []byte, start int, p *lzParams) (uint16, bool
 		minOffset:  uint32(p.minOffset),
 		offsetMask: m.offsetMask,
 	}
-	lazyParse3C(&a)
+	parse(&a)
 	if a.ret != 0 {
-		panic("zxc: level 3 parse overflow")
+		panic("zxc: lazy parse overflow")
 	}
 	e.lits = e.lits[:a.litC]
 	e.toks = e.toks[:a.seqC]

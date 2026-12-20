@@ -29,7 +29,7 @@ type rowState struct {
 	scratch    [6]int         // 152: the arm64 assembly's spill
 }
 
-// rowParseFast parses the block src for rowParse with the assembly, its tags
+// rowParseHand parses the block src for rowParse with the assembly, its tags
 // cleared, into e.lits, e.toks, e.offs and e.extras, the trailing literals
 // included, and returns the largest offset minus 1 and true; false when it
 // did not run, the Go loop then running.
@@ -59,7 +59,7 @@ type rowState struct {
 // Outputs: literals, n at most, copied exactly; a token and an offset per
 // sequence, at most n / 5 + 1 of each; an extras varint, 3 bytes at most
 // (n <= 2^21), follows 15 literals or 20 match bytes at least.
-func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16, bool) {
+func (e *encoder) rowParseHand(src []byte, minOffset int, rp *rowParams) (uint16, bool) {
 	n := len(src)
 	limit := n - lzSearchMargin
 	if limit <= 0 || n > 1<<21 {

@@ -25,9 +25,16 @@ func TestRowStateLayout(t *testing.T) {
 		{"maxOff", unsafe.Offsetof(st.maxOff), 136},
 		{"anchor", unsafe.Offsetof(st.anchor), 144},
 		{"scratch", unsafe.Offsetof(st.scratch), 152},
+		{"dualState.iend", unsafe.Offsetof(dualState{}.iend), 8},
+		{"dualState.long", unsafe.Offsetof(dualState{}.long), 24},
+		{"dualState.epochMark", unsafe.Offsetof(dualState{}.epochMark), 40},
+		{"dualState.minOffset", unsafe.Offsetof(dualState{}.minOffset), 56},
+		{"dualState.lits", unsafe.Offsetof(dualState{}.lits), 64},
+		{"dualState.extras", unsafe.Offsetof(dualState{}.extras), 88},
+		{"dualState.anchor", unsafe.Offsetof(dualState{}.anchor), 104},
 	} {
 		if f.got != f.want {
-			t.Errorf("rowState.%s at %d, the assembly expects %d", f.name, f.got, f.want)
+			t.Errorf("%s at %d, the assembly expects %d", f.name, f.got, f.want)
 		}
 	}
 }

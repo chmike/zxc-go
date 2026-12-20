@@ -19,6 +19,3 @@ func rowEnc(st *rowState, rp *rowParams) {
 		rowEnc5Asm(st)
 	}
 }
-
-// No assembly dual-hash parse yet on arm64: dualParse runs in Go.
-func (e *encoder) dualParseFast(src []byte, minOffset int) (uint16, bool) { return 0, false }

@@ -29,3 +29,16 @@ func (e *encoder) splitFast(toks []byte, offs []uint16, extras []byte, limit int
 func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16, bool) {
 	return e.rowParseHand(src, minOffset, rp)
 }
+
+// buildFast, nudgeFast and pivcoFast: no C code here; the Go code runs.
+func (b *hufBuilder) buildFast(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, maxLen int) (bool, bool) {
+	return false, false
+}
+
+func (b *hufBuilder) nudgeFast(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, maxLen int) (bool, bool) {
+	return false, false
+}
+
+func pivcoFast(dst, syms []byte, freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, header bool) ([]byte, bool) {
+	return dst, false
+}

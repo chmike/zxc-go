@@ -34,6 +34,7 @@ type hufBuilder struct {
 	items [hufMaxCodeLenUltra][2 * hufNumSymbols]hufItem
 	stack []hufFrame
 	ws    *nudgeWS // the nudge's DP planes, allocated on first use
+	cws   []uint64 // the workspace of the C code (arm64), allocated on first use
 }
 
 type hufFrame struct {
@@ -60,6 +61,9 @@ func sortLeaves(leaves []hufLeaf) {
 // freq, at most maxLen bits, 0 for an absent symbol; a lone symbol gets
 // length 1. It reports false when no symbol is present.
 func (b *hufBuilder) buildCodeLengths(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, maxLen int) bool {
+	if ok, ran := b.buildFast(freq, codeLen, maxLen); ran {
+		return ok
+	}
 	clear(codeLen[:])
 	var buf [hufNumSymbols]hufLeaf
 	leaves := buf[:0]
@@ -511,6 +515,9 @@ func (ws *nudgeWS) solve(pfg []uint64, m, capC, lu, g int) ([nudgeLU + 1]uint32,
 // with the cap maxLen, by a reshaped code that the PivCo decoder walks
 // faster; it reports whether it did.
 func (b *hufBuilder) nudgeCodeLengths(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, maxLen int) bool {
+	if ok, ran := b.nudgeFast(freq, codeLen, maxLen); ran {
+		return ok
+	}
 	blc0, n := nudgeClasses(codeLen)
 	if n < 4 {
 		return false
@@ -864,6 +871,9 @@ func pivcoBodySize(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, t
 // root, appending its branch bit to the run of each node on its path, or
 // its last D bits to a flat root's run, where the walk stops.
 func appendPivCo(dst, syms []byte, freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, t *encTree, header bool) []byte {
+	if out, ran := pivcoFast(dst, syms, freq, codeLen, header); ran {
+		return out
+	}
 	var codes [hufNumSymbols]uint32
 	for d := 1; d <= t.maxDepth; d++ {
 		for i := range t.leaves(d) {

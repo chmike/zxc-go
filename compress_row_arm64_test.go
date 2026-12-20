@@ -161,3 +161,29 @@ func TestOptCLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestHufCLayout checks hufC against struct zxcgo_huf of the C shim.
+func TestHufCLayout(t *testing.T) {
+	var a hufC
+	for _, f := range []struct {
+		name     string
+		got, off uintptr
+	}{
+		{"freq", unsafe.Offsetof(a.freq), 0},
+		{"codeLen", unsafe.Offsetof(a.codeLen), 8},
+		{"scratch", unsafe.Offsetof(a.scratch), 16},
+		{"scratchCap", unsafe.Offsetof(a.scratchCap), 24},
+		{"syms", unsafe.Offsetof(a.syms), 32},
+		{"nSyms", unsafe.Offsetof(a.nSyms), 40},
+		{"dst", unsafe.Offsetof(a.dst), 48},
+		{"dstCap", unsafe.Offsetof(a.dstCap), 56},
+		{"maxLen", unsafe.Offsetof(a.maxLen), 64},
+		{"header", unsafe.Offsetof(a.header), 68},
+		{"ret", unsafe.Offsetof(a.ret), 72},
+		{"size", unsafe.Sizeof(a), 80},
+	} {
+		if f.got != f.off {
+			t.Errorf("hufC.%s at %d, want %d", f.name, f.got, f.off)
+		}
+	}
+}

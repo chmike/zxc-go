@@ -7,7 +7,7 @@ import (
 	"unsafe"
 )
 
-// TestRowStateLayout checks the field offsets rowEncAsm uses.
+// TestRowStateLayout checks the field offsets rowEncAsm and dualEncAsm use.
 func TestRowStateLayout(t *testing.T) {
 	var st rowState
 	for _, f := range []struct {
@@ -24,9 +24,16 @@ func TestRowStateLayout(t *testing.T) {
 		{"extras", unsafe.Offsetof(st.extras), 128},
 		{"maxOff", unsafe.Offsetof(st.maxOff), 136},
 		{"anchor", unsafe.Offsetof(st.anchor), 144},
+		{"dualState.iend", unsafe.Offsetof(dualState{}.iend), 8},
+		{"dualState.long", unsafe.Offsetof(dualState{}.long), 24},
+		{"dualState.epochMark", unsafe.Offsetof(dualState{}.epochMark), 40},
+		{"dualState.minOffset", unsafe.Offsetof(dualState{}.minOffset), 56},
+		{"dualState.lits", unsafe.Offsetof(dualState{}.lits), 64},
+		{"dualState.extras", unsafe.Offsetof(dualState{}.extras), 88},
+		{"dualState.anchor", unsafe.Offsetof(dualState{}.anchor), 104},
 	} {
 		if f.got != f.want {
-			t.Errorf("rowState.%s at %d, the assembly expects %d", f.name, f.got, f.want)
+			t.Errorf("%s at %d, the assembly expects %d", f.name, f.got, f.want)
 		}
 	}
 }

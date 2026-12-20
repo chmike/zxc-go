@@ -863,3 +863,559 @@ advance:
 done:
 	MOVQ	R15, 144(R14)
 	RET
+
+// Dual-hash parse of the SPL encoder, level 3: dualParse (compress_row.go),
+// called through dualParseFast (compress_row_amd64.go), whose comment gives
+// the proof of the accesses: one probe in a table hashed on 8 bytes and one
+// in the table hashed on 5, no chain walk; the offset of the last match, the
+// 8 bytes at ip + 1 and the 8 bytes that straddle the match end stand in
+// for the chain.
+//
+// Registers: R14 st   SI src   DI ip   R15 anchor   R8 long   R9 short
+//   R10 ref (-1 none)   R11 match length   R12 il   R13 is
+//   AX BX CX DX scratch
+// Frame: the last offset, v, a scratch slot.
+
+// func dualEncAsm(st *dualState)
+TEXT ·dualEncAsm(SB), NOSPLIT, $24-8
+	MOVQ	st+0(FP), R14
+	MOVQ	0(R14), SI
+	MOVQ	24(R14), R8
+	MOVQ	32(R14), R9
+	XORL	DI, DI
+	XORL	R15, R15
+	MOVQ	$0, 0(SP)
+	MOVQ	$0, 96(R14)
+
+dloop:
+	CMPQ	DI, 16(R14)
+	JGE	ddone
+	MOVQ	(SI)(DI*1), AX
+	MOVQ	AX, 8(SP)
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	MOVQ	$0xFFFFFFFFFF, DX
+	ANDQ	AX, DX
+	MOVQ	$0x2545F4914F6CDD1D, CX
+	IMULQ	CX, DX
+	SHRQ	$49, DX
+	MOVL	(R8)(BX*4), R12
+	MOVL	(R9)(DX*4), R13
+	MOVL	DI, AX
+	ORL	40(R14), AX
+	MOVL	AX, (R8)(BX*4)
+	MOVL	AX, (R9)(DX*4)
+	XORL	40(R14), R12
+	CMPL	R12, 48(R14)
+	MOVL	$0, CX
+	CMOVLHI	CX, R12
+	XORL	40(R14), R13
+	CMPL	R13, 48(R14)
+	MOVL	$0, CX
+	CMOVLHI	CX, R13
+	MOVQ	$-1, R10
+	XORL	R11, R11
+	// The 8-byte table.
+	TESTL	R12, R12
+	JZ	dnolong
+	MOVL	DI, AX
+	SUBL	R12, AX
+	CMPL	AX, 56(R14)
+	JB	dnolong
+	CMPL	AX, $65535
+	JA	dnolong
+	MOVQ	(SI)(R12*1), AX
+	CMPQ	AX, 8(SP)
+	JNE	dnolong
+	MOVQ	R12, R10
+	MOVL	$8, R11
+dlml8:
+	LEAQ	8(DI)(R11*1), AX
+	CMPQ	AX, 8(R14)
+	JHI	dlml1
+	LEAQ	(DI)(R11*1), AX
+	MOVQ	(SI)(AX*1), BX
+	LEAQ	(R10)(R11*1), AX
+	XORQ	(SI)(AX*1), BX
+	JNZ	dlmlx
+	ADDQ	$8, R11
+	JMP	dlml8
+dlmlx:
+	BSFQ	BX, BX
+	SHRQ	$3, BX
+	ADDQ	BX, R11
+	JMP	dnolong
+dlml1:
+	LEAQ	(DI)(R11*1), AX
+	CMPQ	AX, 8(R14)
+	JAE	dnolong
+	MOVBLZX	(SI)(AX*1), BX
+	LEAQ	(R10)(R11*1), AX
+	CMPB	BX, (SI)(AX*1)
+	JNE	dnolong
+	INCQ	R11
+	JMP	dlml1
+dnolong:
+	// The last offset: no table can lose it, and on records it runs longest.
+	MOVQ	0(SP), BX
+	TESTQ	BX, BX
+	JZ	dnorep
+	NEGQ	BX
+	ADDQ	DI, BX // ip - lastOff
+	CMPL	BX, R12
+	JEQ	dnorep
+	MOVQ	(SI)(BX*1), AX
+	CMPQ	AX, 8(SP)
+	JNE	dnorep
+	MOVL	$8, CX
+drml8:
+	LEAQ	8(DI)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JHI	drml1
+	LEAQ	(DI)(CX*1), AX
+	MOVQ	(SI)(AX*1), DX
+	LEAQ	(BX)(CX*1), AX
+	XORQ	(SI)(AX*1), DX
+	JNZ	drmlx
+	ADDQ	$8, CX
+	JMP	drml8
+drmlx:
+	BSFQ	DX, DX
+	SHRQ	$3, DX
+	ADDQ	DX, CX
+	JMP	drdone
+drml1:
+	LEAQ	(DI)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JAE	drdone
+	MOVBLZX	(SI)(AX*1), DX
+	LEAQ	(BX)(CX*1), AX
+	CMPB	DX, (SI)(AX*1)
+	JNE	drdone
+	INCQ	CX
+	JMP	drml1
+drdone:
+	CMPQ	CX, R11
+	JLE	dnorep
+	MOVQ	BX, R10
+	MOVQ	CX, R11
+dnorep:
+	TESTQ	R10, R10
+	JNS	dmatch
+	// The 5-byte table, when nothing else matched.
+	TESTL	R13, R13
+	JZ	dmiss
+	MOVL	DI, AX
+	SUBL	R13, AX
+	CMPL	AX, 56(R14)
+	JB	dmiss
+	CMPL	AX, $65535
+	JA	dmiss
+	MOVQ	(SI)(R13*1), AX
+	XORQ	8(SP), AX
+	SHLQ	$24, AX
+	JNZ	dmiss
+	MOVQ	R13, R10
+	MOVL	$5, R11
+dsml8:
+	LEAQ	8(DI)(R11*1), AX
+	CMPQ	AX, 8(R14)
+	JHI	dsml1
+	LEAQ	(DI)(R11*1), AX
+	MOVQ	(SI)(AX*1), BX
+	LEAQ	(R10)(R11*1), AX
+	XORQ	(SI)(AX*1), BX
+	JNZ	dsmlx
+	ADDQ	$8, R11
+	JMP	dsml8
+dsmlx:
+	BSFQ	BX, BX
+	SHRQ	$3, BX
+	ADDQ	BX, R11
+	JMP	dmatch
+dsml1:
+	LEAQ	(DI)(R11*1), AX
+	CMPQ	AX, 8(R14)
+	JAE	dmatch
+	MOVBLZX	(SI)(AX*1), BX
+	LEAQ	(R10)(R11*1), AX
+	CMPB	BX, (SI)(AX*1)
+	JNE	dmatch
+	INCQ	R11
+	JMP	dsml1
+
+dmiss:
+	MOVQ	DI, AX
+	SUBQ	R15, AX
+	SHRQ	$4, AX
+	INCQ	AX
+	MOVQ	16(R14), DX
+	SUBQ	DI, DX
+	CMPQ	AX, DX
+	JB	dstepped
+	MOVL	$1, AX
+dstepped:
+	ADDQ	AX, DI
+	JMP	dloop
+
+dmatch:
+	// Lazy: 8 equal bytes at ip + 1 that run longer take over.
+	CMPQ	R11, $16
+	JGE	dlazied
+	LEAQ	1(DI), DX
+	CMPQ	DX, 16(R14)
+	JGE	dlazied
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	AX, 16(SP)
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	MOVL	(R8)(BX*4), R12
+	XORL	40(R14), R12
+	CMPL	R12, 48(R14)
+	MOVL	$0, CX
+	CMOVLHI	CX, R12
+	TESTL	R12, R12
+	JZ	dlazied
+	MOVL	DX, AX
+	SUBL	R12, AX
+	CMPL	AX, 56(R14)
+	JB	dlazied
+	CMPL	AX, $65535
+	JA	dlazied
+	MOVQ	(SI)(R12*1), AX
+	CMPQ	AX, 16(SP)
+	JNE	dlazied
+	MOVL	$8, CX
+dnml8:
+	LEAQ	8(DX)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JHI	dnml1
+	LEAQ	(DX)(CX*1), AX
+	MOVQ	(SI)(AX*1), R13
+	LEAQ	(R12)(CX*1), AX
+	XORQ	(SI)(AX*1), R13
+	JNZ	dnmlx
+	ADDQ	$8, CX
+	JMP	dnml8
+dnmlx:
+	BSFQ	R13, R13
+	SHRQ	$3, R13
+	ADDQ	R13, CX
+	JMP	dndone
+dnml1:
+	LEAQ	(DX)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JAE	dndone
+	MOVBLZX	(SI)(AX*1), R13
+	LEAQ	(R12)(CX*1), AX
+	CMPB	R13, (SI)(AX*1)
+	JNE	dndone
+	INCQ	CX
+	JMP	dnml1
+dndone:
+	CMPQ	CX, R11
+	JLE	dlazied
+	LEAQ	1(DI), DX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	INCQ	DI
+	MOVQ	R12, R10
+	MOVQ	CX, R11
+dlazied:
+	// End probe: the 8 bytes that straddle the match end name a candidate
+	// that covers this match and runs past it.
+	CMPQ	R11, $64
+	JGE	dprobed
+	LEAQ	-4(DI)(R11*1), DX // qpos = ip + back
+	CMPQ	DX, 16(R14)
+	JGT	dprobed
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	MOVL	(R8)(BX*4), R12
+	XORL	40(R14), R12
+	CMPL	R12, 48(R14)
+	MOVL	$0, CX
+	CMOVLHI	CX, R12
+	LEAQ	-4(R11), BX // back
+	CMPL	R12, BX
+	JBE	dprobed
+	TESTL	R12, R12
+	JZ	dprobed
+	MOVL	DX, AX
+	SUBL	R12, AX
+	CMPL	AX, 56(R14)
+	JB	dprobed
+	CMPL	AX, $65535
+	JA	dprobed
+	SUBQ	BX, R12 // cand
+	CMPQ	R12, R10
+	JEQ	dprobed
+	MOVQ	(SI)(R12*1), AX
+	CMPQ	AX, (SI)(DI*1)
+	JNE	dprobed
+	MOVL	$8, CX
+deml8:
+	LEAQ	8(DI)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JHI	deml1
+	LEAQ	(DI)(CX*1), AX
+	MOVQ	(SI)(AX*1), R13
+	LEAQ	(R12)(CX*1), AX
+	XORQ	(SI)(AX*1), R13
+	JNZ	demlx
+	ADDQ	$8, CX
+	JMP	deml8
+demlx:
+	BSFQ	R13, R13
+	SHRQ	$3, R13
+	ADDQ	R13, CX
+	JMP	dedone
+deml1:
+	LEAQ	(DI)(CX*1), AX
+	CMPQ	AX, 8(R14)
+	JAE	dedone
+	MOVBLZX	(SI)(AX*1), R13
+	LEAQ	(R12)(CX*1), AX
+	CMPB	R13, (SI)(AX*1)
+	JNE	dedone
+	INCQ	CX
+	JMP	deml1
+dedone:
+	CMPQ	CX, R11
+	JLE	dprobed
+	MOVQ	R12, R10
+	MOVQ	CX, R11
+dprobed:
+dback:
+	CMPQ	DI, R15
+	JLE	dbackdone
+	TESTQ	R10, R10
+	JZ	dbackdone
+	MOVBLZX	-1(SI)(DI*1), AX
+	CMPB	AX, -1(SI)(R10*1)
+	JNE	dbackdone
+	DECQ	DI
+	DECQ	R10
+	INCQ	R11
+	JMP	dback
+dbackdone:
+
+	// The sequence: literals, token, offset, extras.
+	MOVQ	DI, AX
+	SUBQ	R10, AX
+	MOVQ	AX, 0(SP)
+	MOVQ	DI, CX
+	SUBQ	R15, CX // literal length
+	LEAQ	(SI)(R15*1), AX
+	MOVQ	64(R14), DX
+	CMPQ	CX, $16
+	JB	dlclt16
+	XORL	BX, BX
+dlcl16:
+	MOVOU	(AX)(BX*1), X0
+	MOVOU	X0, (DX)(BX*1)
+	ADDQ	$16, BX
+	LEAQ	16(BX), R12
+	CMPQ	R12, CX
+	JBE	dlcl16
+	MOVOU	-16(AX)(CX*1), X0
+	MOVOU	X0, -16(DX)(CX*1)
+	JMP	dlcldone
+dlclt16:
+	CMPQ	CX, $8
+	JB	dlclt8
+	MOVQ	(AX), BX
+	MOVQ	-8(AX)(CX*1), R12
+	MOVQ	BX, (DX)
+	MOVQ	R12, -8(DX)(CX*1)
+	JMP	dlcldone
+dlclt8:
+	CMPQ	CX, $4
+	JB	dlclt4
+	MOVL	(AX), BX
+	MOVL	-4(AX)(CX*1), R12
+	MOVL	BX, (DX)
+	MOVL	R12, -4(DX)(CX*1)
+	JMP	dlcldone
+dlclt4:
+	TESTQ	CX, CX
+	JZ	dlcldone
+	MOVB	(AX), BX
+	MOVB	BX, (DX)
+	MOVB	-1(AX)(CX*1), BX
+	MOVB	BX, -1(DX)(CX*1)
+	CMPQ	CX, $3
+	JB	dlcldone
+	MOVB	1(AX), BX
+	MOVB	BX, 1(DX)
+dlcldone:
+	ADDQ	CX, DX
+	MOVQ	DX, 64(R14)
+	LEAQ	-5(R11), BX // ml
+	MOVL	$15, DX
+	MOVQ	CX, R12
+	CMPQ	R12, DX
+	CMOVQCC	DX, R12
+	SHLQ	$4, R12
+	MOVQ	BX, R13
+	CMPQ	R13, DX
+	CMOVQCC	DX, R13
+	ORQ	R13, R12
+	MOVQ	72(R14), DX
+	MOVB	R12, (DX)
+	INCQ	DX
+	MOVQ	DX, 72(R14)
+	MOVQ	0(SP), AX
+	DECQ	AX
+	MOVQ	80(R14), DX
+	MOVW	AX, (DX)
+	ADDQ	$2, DX
+	MOVQ	DX, 80(R14)
+	CMPQ	AX, 96(R14)
+	JBE	dmaxed
+	MOVQ	AX, 96(R14)
+dmaxed:
+	MOVQ	88(R14), DX
+	SUBQ	$15, CX
+	JB	dexml
+	CMPQ	CX, $0x80
+	JAE	dxlv2
+	MOVB	CX, (DX)
+	INCQ	DX
+	JMP	dxlvdone
+dxlv2:
+	CMPQ	CX, $0x4000
+	JAE	dxlv3
+	MOVL	CX, AX
+	ANDL	$0x3F, AX
+	ORL	$0x80, AX
+	MOVB	AX, (DX)
+	MOVL	CX, AX
+	SHRL	$6, AX
+	MOVB	AX, 1(DX)
+	ADDQ	$2, DX
+	JMP	dxlvdone
+dxlv3:
+	MOVL	CX, AX
+	ANDL	$0x1F, AX
+	ORL	$0xC0, AX
+	MOVB	AX, (DX)
+	MOVL	CX, AX
+	SHRL	$5, AX
+	MOVB	AX, 1(DX)
+	MOVL	CX, AX
+	SHRL	$13, AX
+	MOVB	AX, 2(DX)
+	ADDQ	$3, DX
+dxlvdone:
+dexml:
+	SUBQ	$15, BX
+	JB	dexdone
+	CMPQ	BX, $0x80
+	JAE	dxmv2
+	MOVB	BX, (DX)
+	INCQ	DX
+	JMP	dxmvdone
+dxmv2:
+	CMPQ	BX, $0x4000
+	JAE	dxmv3
+	MOVL	BX, AX
+	ANDL	$0x3F, AX
+	ORL	$0x80, AX
+	MOVB	AX, (DX)
+	MOVL	BX, AX
+	SHRL	$6, AX
+	MOVB	AX, 1(DX)
+	ADDQ	$2, DX
+	JMP	dxmvdone
+dxmv3:
+	MOVL	BX, AX
+	ANDL	$0x1F, AX
+	ORL	$0xC0, AX
+	MOVB	AX, (DX)
+	MOVL	BX, AX
+	SHRL	$5, AX
+	MOVB	AX, 1(DX)
+	MOVL	BX, AX
+	SHRL	$13, AX
+	MOVB	AX, 2(DX)
+	ADDQ	$3, DX
+dxmvdone:
+dexdone:
+	MOVQ	DX, 88(R14)
+
+	// Index the head and the tail of the match: without a chain, these are
+	// the positions later matches start from.
+	LEAQ	(DI)(R11*1), R12 // end
+	CMPQ	R12, 16(R14)
+	JGT	dadvance
+	LEAQ	1(DI), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	AX, R13
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	MOVQ	$0xFFFFFFFFFF, BX
+	ANDQ	R13, BX
+	MOVQ	$0x2545F4914F6CDD1D, CX
+	IMULQ	CX, BX
+	SHRQ	$49, BX
+	MOVL	DX, (R9)(BX*4)
+	LEAQ	2(DI), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	LEAQ	-5(R12), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	LEAQ	-3(R12), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	LEAQ	-2(R12), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	AX, R13
+	MOVQ	$0x9E3779B97F4A7C15, BX
+	IMULQ	AX, BX
+	SHRQ	$50, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R8)(BX*4)
+	MOVQ	$0xFFFFFFFFFF, BX
+	ANDQ	R13, BX
+	MOVQ	$0x2545F4914F6CDD1D, CX
+	IMULQ	CX, BX
+	SHRQ	$49, BX
+	MOVL	DX, (R9)(BX*4)
+	LEAQ	-1(R12), DX
+	MOVQ	(SI)(DX*1), AX
+	MOVQ	$0xFFFFFFFFFF, BX
+	ANDQ	AX, BX
+	MOVQ	$0x2545F4914F6CDD1D, CX
+	IMULQ	CX, BX
+	SHRQ	$49, BX
+	ORL	40(R14), DX
+	MOVL	DX, (R9)(BX*4)
+dadvance:
+	ADDQ	R11, DI
+	MOVQ	DI, R15
+	JMP	dloop
+
+ddone:
+	MOVQ	R15, 104(R14)
+	RET

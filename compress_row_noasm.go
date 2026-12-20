@@ -2,7 +2,9 @@
 
 package zxc
 
-// No assembly row parse here: rowParse runs in Go.
+// No assembly row or dual-hash parse here: rowParse and dualParse run in Go.
 func (e *encoder) rowParseFast(src []byte, minOffset int, rp *rowParams) (uint16, bool) {
 	return 0, false
 }
+
+func (e *encoder) dualParseFast(src []byte, minOffset int) (uint16, bool) { return 0, false }

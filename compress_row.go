@@ -68,6 +68,11 @@ func splSeq(toks []byte, offs []uint16, extras []byte, maxOff *uint16, ll, ml in
 // ip + 1, and the 8 bytes that straddle the match end. src is the block,
 // without dictionary.
 func (e *encoder) dualParse(src []byte, minOffset int) (uint16, bool) {
+	if !e.noAsm {
+		if maxOff, ok := e.dualParseFast(src, minOffset); ok {
+			return maxOff, true
+		}
+	}
 	m := &e.m
 	long, short := &m.long, &m.head
 	mark := m.epochMark

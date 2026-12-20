@@ -192,23 +192,39 @@ func rowTag(h uint32) uint8 {
 	return 1
 }
 
-// rowMatches is zxc_row_matches: one bit per slot of the row at tags whose
-// tag is tag, rotated so that bit i is slot (i + head) mod the row size,
-// most recent first. Slot 0, the head, never matches, nor does an empty
-// slot.
-func rowMatches(tags []uint8, tag uint8, head uint32, rowLog uint) uint32 {
-	n := 1 << rowLog
+// rowEq8 is zxc_row_eq8: bit 7 of each byte of w that equals tag, exactly
+// (no carry crosses bytes).
+func rowEq8(w uint64, tag uint8) uint64 {
+	x := w ^ uint64(tag)*0x0101010101010101
+	return ^((x&0x7F7F7F7F7F7F7F7F + 0x7F7F7F7F7F7F7F7F) | x) & 0x8080808080808080
+}
+
+// rowMatches is zxc_row_matches: the slots of the row at tags whose tag is
+// tag, rotated by head so that they come most recent first: bit
+// rowSlotBits(rowLog)*i is slot (i + head) mod the row size. Slot 0, the
+// head, never matches, nor does an empty slot.
+func rowMatches(tags []uint8, tag uint8, head uint32, rowLog uint) uint64 {
+	if rowLog == 3 {
+		// One word: a bit per byte.
+		m := rowEq8(load64(tags, 0), tag) &^ 0xFF
+		return bits.RotateLeft64(m, -int(8*head))
+	}
+	// One bit per slot, the bits of a word gathered by the multiply.
 	m := uint32(0)
-	for i := 1; i < n; i++ {
-		if tags[i] == tag {
-			m |= 1 << i
-		}
+	for i := 0; i < 32; i += 8 {
+		e := rowEq8(load64(tags, i), tag)
+		m |= uint32((e>>7)*0x0102040810204080>>56) << i
 	}
-	if n == 8 {
-		m = m>>head | m<<((8-head)&7)
-		return m & 0xFF
+	m &^= 1
+	return uint64(bits.RotateLeft32(m, -int(head)))
+}
+
+// rowSlotBits is the number of mask bits per slot of rowMatches.
+func rowSlotBits(rowLog uint) uint32 {
+	if rowLog == 3 {
+		return 8
 	}
-	return bits.RotateLeft32(m, -int(head))
+	return 1
 }
 
 // rowPut is zxc_row_put: it adds position pos, of hash h, to its row, over
@@ -235,10 +251,11 @@ func (m *matcher) rowSearch(src []byte, h uint32, ip int, pos, minOff uint32, ie
 	er := m.rows[off : off+1<<rowLog]
 	mask := uint32(1)<<rowLog - 1
 	head := uint32(tr[0]) & mask
+	bps := rowSlotBits(rowLog)
 	for mm := rowMatches(tr, rowTag(h), head, rowLog); mm != 0; mm &= mm - 1 {
 		// A slot holds the low 16 bits of a position of this block: its
 		// distance, or less by 64 KB steps for one that left the window.
-		slot := (uint32(bits.TrailingZeros32(mm)) + head) & mask
+		slot := (uint32(bits.TrailingZeros64(mm))/bps + head) & mask
 		dist := uint32(uint16(pos - uint32(er[slot])))
 		cand := ip - int(dist)
 		// Bytes [n-3, n] first, which a longer match must also cover.
@@ -361,8 +378,9 @@ func (e *encoder) rowParse(src []byte, minOffset int, rp *rowParams) (uint16, bo
 			// Bytes matched from q, plus 2 for a start at ip + 1: 6 is the
 			// current match.
 			best, bestOne := 6, 0
+			bps := rowSlotBits(rowLog)
 			for mm := rowMatches(tr, rowTag(hq), head, rowLog); mm != 0; mm &= mm - 1 {
-				slot := (uint32(bits.TrailingZeros32(mm)) + head) & mask
+				slot := (uint32(bits.TrailingZeros64(mm))/bps + head) & mask
 				dist := uint32(uint16(qpos - uint32(er[slot])))
 				// One byte must exist before the aligned candidate.
 				if dist < minOff || dist+span >= qpos {

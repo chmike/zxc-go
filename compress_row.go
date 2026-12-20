@@ -303,15 +303,20 @@ func (e *encoder) rowParse(src []byte, minOffset int, rp *rowParams) (uint16, bo
 	iend := len(src)
 	searchLimit := iend - lzSearchMargin
 	ip, anchor := 0, 0
-	lits, toks, offs, extras := e.lits[:0], e.toks[:0], e.offs[:0], e.extras[:0]
-	defer func() { e.lits, e.toks, e.offs, e.extras = lits, toks, offs, extras }()
-	maxOff := uint16(0)
-	lastOff := 0
-
 	clear(m.rowTags[:1<<(rowLog+rowBits)])
 	// The tags and rows stand for head and chain in the reference library:
 	// the next block of another parse clears them, as on an epoch overflow.
 	m.epoch = m.maxEpoch - 1
+	if !e.noAsm {
+		if maxOff, ok := e.rowParseFast(src, minOffset, rp); ok {
+			return maxOff, true
+		}
+	}
+
+	lits, toks, offs, extras := e.lits[:0], e.toks[:0], e.offs[:0], e.extras[:0]
+	defer func() { e.lits, e.toks, e.offs, e.extras = lits, toks, offs, extras }()
+	maxOff := uint16(0)
+	lastOff := 0
 
 	for ip < searchLimit {
 		step := 1 + (ip-anchor)>>rp.stepShift

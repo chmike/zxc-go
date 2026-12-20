@@ -122,3 +122,42 @@ func TestRowCLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestOptCLayout checks optC against struct zxcgo_opt of the C shim.
+func TestOptCLayout(t *testing.T) {
+	var a optC
+	for _, f := range []struct {
+		name     string
+		got, off uintptr
+	}{
+		{"src", unsafe.Offsetof(a.src), 0},
+		{"srcSz", unsafe.Offsetof(a.srcSz), 8},
+		{"dictSz", unsafe.Offsetof(a.dictSz), 16},
+		{"head", unsafe.Offsetof(a.head), 24},
+		{"tags", unsafe.Offsetof(a.tags), 32},
+		{"chain", unsafe.Offsetof(a.chain), 40},
+		{"lits", unsafe.Offsetof(a.lits), 48},
+		{"toks", unsafe.Offsetof(a.toks), 56},
+		{"offs", unsafe.Offsetof(a.offs), 64},
+		{"extras", unsafe.Offsetof(a.extras), 72},
+		{"optLong", unsafe.Offsetof(a.optLong), 80},
+		{"scratch", unsafe.Offsetof(a.scratch), 88},
+		{"chunk", unsafe.Offsetof(a.chunk), 96},
+		{"level", unsafe.Offsetof(a.level), 104},
+		{"epochMark", unsafe.Offsetof(a.epochMark), 108},
+		{"offsetMask", unsafe.Offsetof(a.offsetMask), 112},
+		{"offsetBits", unsafe.Offsetof(a.offsetBits), 116},
+		{"optLongEpoch", unsafe.Offsetof(a.optLongEpoch), 120},
+		{"maxEpoch", unsafe.Offsetof(a.maxEpoch), 124},
+		{"seqC", unsafe.Offsetof(a.seqC), 128},
+		{"litC", unsafe.Offsetof(a.litC), 136},
+		{"extrasSz", unsafe.Offsetof(a.extrasSz), 144},
+		{"maxOff", unsafe.Offsetof(a.maxOff), 152},
+		{"ret", unsafe.Offsetof(a.ret), 156},
+		{"size", unsafe.Sizeof(a), 160},
+	} {
+		if f.got != f.off {
+			t.Errorf("optC.%s at %d, want %d", f.name, f.got, f.off)
+		}
+	}
+}

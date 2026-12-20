@@ -217,6 +217,11 @@ func (e *encoder) optFindMatch(src []byte, ip, iend, depth, sufficient, lastOff 
 // minus 1, or false when a length cannot be coded. The dynamic program runs
 // over the block's positions; matches may reach into the dictionary.
 func (e *encoder) optimalParse(src []byte, start int, p *lzParams) (uint16, bool) {
+	if !e.noAsm {
+		if maxOff, ok, ran := e.optimalParseFast(src, start, p); ran {
+			return maxOff, ok
+		}
+	}
 	blk := src[start:]
 	lits, toks, offs, extras := e.lits[:0], e.toks[:0], e.offs[:0], e.extras[:0]
 	defer func() { e.lits, e.toks, e.offs, e.extras = lits, toks, offs, extras }()

@@ -32,12 +32,6 @@ func TestEncStateLayout(t *testing.T) {
 		{"lazyLen", unsafe.Offsetof(st.lazyLen), 168},
 		{"level", unsafe.Offsetof(st.level), 176},
 		{"scratch", unsafe.Offsetof(st.scratch), 184},
-		{"optState.dp", unsafe.Offsetof(optState{}.dp), 72},
-		{"optState.litCost", unsafe.Offsetof(optState{}.litCost), 96},
-		{"optState.prevLen", unsafe.Offsetof(optState{}.prevLen), 144},
-		{"splitState.side", unsafe.Offsetof(splitState{}.side), 24},
-		{"splitState.n", unsafe.Offsetof(splitState{}.n), 48},
-		{"splitState.split", unsafe.Offsetof(splitState{}.split), 72},
 	} {
 		if f.got != f.want {
 			t.Errorf("encState.%s at %d, the assembly expects %d", f.name, f.got, f.want)

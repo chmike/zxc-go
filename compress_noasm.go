@@ -22,7 +22,9 @@ func rleFast(dst, lits []byte, write bool) (int, []byte) {
 	return rleSize(lits), dst
 }
 
-func (e *encoder) optParseFast(src []byte, start int, p *lzParams, litCost uint32) bool { return false }
+func (e *encoder) optimalParseFast(src []byte, start int, p *lzParams) (uint16, bool, bool) {
+	return 0, false, false
+}
 
 // buildFast, nudgeFast and pivcoFast: no C code here; the Go code runs.
 func (b *hufBuilder) buildFast(freq *[hufNumSymbols]uint32, codeLen *[hufNumSymbols]uint8, maxLen int) (bool, bool) {

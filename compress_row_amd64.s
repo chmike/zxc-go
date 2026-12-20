@@ -3,7 +3,7 @@
 #include "textflag.h"
 
 // Row parse of the SPL encoder, levels 4 and 5: rowParse (compress_row.go),
-// called through rowParseFast (compress_row_amd64.go), whose comment gives
+// called through rowParseHand (compress_hand_amd64.go), whose comment gives
 // the proof of the accesses. The tags of a row are compared 8 (level 4) or
 // 32 at a time (level 5) with SSE2.
 //
@@ -858,7 +858,7 @@ done:
 	RET
 
 // Dual-hash parse of the SPL encoder, level 3: dualParse (compress_row.go),
-// called through dualParseFast (compress_row_amd64.go), whose comment gives
+// called through dualParseHand (compress_hand_amd64.go), whose comment gives
 // the proof of the accesses: one probe in a table hashed on 8 bytes and one
 // in the table hashed on 5, no chain walk; the offset of the last match, the
 // 8 bytes at ip + 1 and the 8 bytes that straddle the match end stand in

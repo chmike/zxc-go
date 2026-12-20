@@ -1,3 +1,4 @@
 zxcbench/
 /unzxc
-testdata/v9/
+testdata/v9/*.out
+*.test

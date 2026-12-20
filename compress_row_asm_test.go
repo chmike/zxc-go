@@ -7,7 +7,8 @@ import (
 	"unsafe"
 )
 
-// TestRowStateLayout checks the field offsets the row parse assembly uses.
+// TestRowStateLayout checks the field offsets the assembly of the row,
+// dual-hash and optimal parses uses.
 func TestRowStateLayout(t *testing.T) {
 	var st rowState
 	for _, f := range []struct {
@@ -25,6 +26,17 @@ func TestRowStateLayout(t *testing.T) {
 		{"maxOff", unsafe.Offsetof(st.maxOff), 136},
 		{"anchor", unsafe.Offsetof(st.anchor), 144},
 		{"scratch", unsafe.Offsetof(st.scratch), 152},
+		{"optFindState.epochMark", unsafe.Offsetof(optFindState{}.epochMark), 40},
+		{"optFindState.lhead0", unsafe.Offsetof(optFindState{}.lhead0), 56},
+		{"optFindState.lmark", unsafe.Offsetof(optFindState{}.lmark), 88},
+		{"optFindState.next1", unsafe.Offsetof(optFindState{}.next1), 104},
+		{"optFindState.ip", unsafe.Offsetof(optFindState{}.ip), 128},
+		{"optFindState.len", unsafe.Offsetof(optFindState{}.len), 152},
+		{"optFindState.dp", unsafe.Offsetof(optFindState{}.dp), 160},
+		{"optFindState.litCost", unsafe.Offsetof(optFindState{}.litCost), 184},
+		{"optFindState.limit", unsafe.Offsetof(optFindState{}.limit), 192},
+		{"optFindState.skipUntil", unsafe.Offsetof(optFindState{}.skipUntil), 200},
+		{"optFindState.prevLen", unsafe.Offsetof(optFindState{}.prevLen), 216},
 		{"dualState.iend", unsafe.Offsetof(dualState{}.iend), 8},
 		{"dualState.long", unsafe.Offsetof(dualState{}.long), 24},
 		{"dualState.epochMark", unsafe.Offsetof(dualState{}.epochMark), 40},

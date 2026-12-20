@@ -3,8 +3,8 @@
 #include "textflag.h"
 
 // Match search of the optimal parser, levels 6 and 7: optFindMatch
-// (compress_opt.go) for one position, called through optFind
-// (compress_opt_amd64.go), whose comment gives the proof of the accesses.
+// (compress_opt.go) for one position, set up by newOptFind
+// (compress_opt_asm.go), whose comment gives the proof of the accesses.
 //
 // Registers: R14 st   SI src   DI ip   R8 the 4 bytes at ip
 //   R10 best ref (-1 none)   R11 best length   R12 R13 chain candidates

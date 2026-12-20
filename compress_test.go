@@ -538,3 +538,31 @@ func TestCompressDictMatchesC(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkCompress compresses the file named by ZXC_BENCH_FILE at the level
+// ZXC_BENCH_LEVEL (3 by default), single-threaded and without checksums, as
+// zxc -b does.
+func BenchmarkCompress(b *testing.B) {
+	name := os.Getenv("ZXC_BENCH_FILE")
+	if name == "" {
+		b.Skip("set ZXC_BENCH_FILE to the file to compress")
+	}
+	src, err := os.ReadFile(name)
+	if err != nil {
+		b.Fatal(err)
+	}
+	level := 3
+	if s := os.Getenv("ZXC_BENCH_LEVEL"); s != "" {
+		if level, err = strconv.Atoi(s); err != nil {
+			b.Fatal(err)
+		}
+	}
+	dst := make([]byte, 0, compressBound(len(src), defaultBlockSize, false, false))
+	b.SetBytes(int64(len(src)))
+	b.ResetTimer()
+	for range b.N {
+		if dst, err = AppendCompress(dst[:0], src, WithLevel(level), WithParallel(1), WithChecksums(false)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

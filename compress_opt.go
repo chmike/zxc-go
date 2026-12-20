@@ -305,7 +305,9 @@ func (e *encoder) optimalDP(src []byte, start int, pp *lzParams, litCost uint32)
 
 	var fs *optFindState // the assembly search, when there is one
 	if !e.noAsm {
-		fs = e.newOptFind(src, pp)
+		if fs = e.newOptFind(src, pp); fs != nil && e.optDPFast(fs, start, litCost) {
+			return
+		}
 	}
 	skipUntil := 0
 	lastOff := 0

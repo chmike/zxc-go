@@ -171,14 +171,14 @@ func (e *encoder) appendSPL(dst, src []byte, start int) ([]byte, bool) {
 	case encRLE:
 		dst = e.appendRLE(dst, lits)
 	case encHuffman:
-		dst = appendPivCo(dst, lits, &litFreq, &litLen, litTree, true)
+		dst = e.pivco(dst, lits, &litFreq, &litLen, litTree, true)
 	case encHuffmanDict:
-		dst = appendPivCo(dst, lits, &litFreq, &e.dictLen, &e.dictTree, false)
+		dst = e.pivco(dst, lits, &litFreq, &e.dictLen, &e.dictTree, false)
 	default:
 		dst = append(dst, lits...)
 	}
 	if encTok == encHuffman {
-		dst = appendPivCo(dst, toks, &tokFreq, &tokLen, tokTree, true)
+		dst = e.pivco(dst, toks, &tokFreq, &tokLen, tokTree, true)
 	} else {
 		dst = append(dst, toks...)
 	}

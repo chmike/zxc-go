@@ -11,7 +11,8 @@ import (
 // parsers of levels 3 to 7, the match splitting and the Huffman coding,
 // compiled by clang and copied into compress_dual_GOARCH.s,
 // compress_lazy_GOARCH.s, compress_rowc_GOARCH.s, compress_split_GOARCH.s,
-// compress_optc_GOARCH.s and compress_huf_GOARCH.s, whose headers say how.
+// compress_optc_GOARCH.s and compress_huf_GOARCH.s, whose headers say how;
+// cgen/gen.sh regenerates them.
 // Each C function sits behind a shim taking one struct, whose Go twin is
 // here; TestDualCLayout and the tests that follow it check their offsets.
 // The functions here run that code when haveC, else the hand-written

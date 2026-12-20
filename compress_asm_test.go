@@ -59,6 +59,7 @@ func encodeBlockBoth(blk, dict []byte, level int) (asm, ref []byte) {
 	cfg := newConfig(opts)
 	a, g := newEncoder(cfg), newEncoder(cfg)
 	g.noAsm = true
+	g.huf.noAsm = true
 	return a.appendBlock(nil, blk, 0), g.appendBlock(nil, blk, 0)
 }
 
